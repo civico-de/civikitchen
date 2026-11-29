@@ -96,7 +96,8 @@ jobs:
           no-cache: ${{ github.event_name == 'schedule' }}
           # The bake clones the branch inside a RUN, whose cached layer no new
           # commit invalidates: a manual run would promote yesterday's core.
-          no-cache-filters: builder
+          # buildx rejects it beside no-cache, so only manual runs set it.
+          no-cache-filters: ${{ github.event_name != 'schedule' && 'builder' || '' }}
 
   merge:
     needs: build
