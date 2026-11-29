@@ -83,4 +83,25 @@ final class ComposeProjectNameCheckTest extends CheckTestCase
         ], git: true);
         $this->assertFails($this->run_(new ComposeProjectNameCheck(), $context), '.docker/compose.override.yml, .docker/compose.yml');
     }
+
+    /** An included file joins the including project, as the template's sidecars file does. */
+    public function testAFileIncludedByANamedFileIsNamed(): void
+    {
+        foreach (["include:\n  - docker-compose.sidecars.yml\n", "include:\n  - path: docker-compose.sidecars.yml\n"] as $include) {
+            $context = $this->repo([
+                '.docker/docker-compose.yml' => "name: myext\n" . $include . "services:\n  app:\n    image: x:1\n",
+                '.docker/docker-compose.sidecars.yml' => "services:\n  maildev:\n    image: maildev/maildev:2.2.1\n",
+            ], git: true);
+            $this->assertSilent($this->run_(new ComposeProjectNameCheck(), $context));
+        }
+    }
+
+    public function testAFileIncludedByAnUnnamedFileIsNotNamed(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "include:\n  - docker-compose.sidecars.yml\nservices:\n  app:\n    image: x:1\n",
+            '.docker/docker-compose.sidecars.yml' => "services:\n  maildev:\n    image: maildev/maildev:2.2.1\n",
+        ], git: true);
+        $this->assertFails($this->run_(new ComposeProjectNameCheck(), $context), '.docker/docker-compose.sidecars.yml, .docker/docker-compose.yml');
+    }
 }

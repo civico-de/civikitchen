@@ -77,9 +77,21 @@ the ports are 8080 (web), 1080 (Maildev), 1025 (SMTP) and 8081 (phpMyAdmin).
 Maildev, phpMyAdmin and the headless Chrome for `Civi\Test\MinkBase` come
 from `.docker/docker-compose.sidecars.yml`, which the dev compose file includes.
 civikitchen manages that file, so every repository runs the same sidecar
-versions and `ckinit --update` brings in a newer one. The ckconform check
-compose-sidecars fails when the dev compose file does not include it or defines
-one of its services itself.
+versions and `ckinit --update` brings in a newer one. A stack that needs none of
+them, such as one that only runs headless tests, leaves the include out.
+
+A second instance of a sidecar, for example another mail sink in an e2e compose
+file, extends the managed service and overrides only what differs:
+
+```yaml
+services:
+  maildev2:
+    extends: {file: docker-compose.sidecars.yml, service: maildev}
+    ports: !override ["127.0.0.1::1080"]
+```
+
+The ckconform check compose-sidecars fails on any compose service that names a
+sidecar image with a tag of its own.
 
 phpMyAdmin is opt-in, like the browser service. Add `COMPOSE_PROFILES=pma` to
 `.docker/.env` (ckup keeps the line, and compose reads it on every call), or

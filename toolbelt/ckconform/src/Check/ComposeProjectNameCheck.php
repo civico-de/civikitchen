@@ -6,6 +6,7 @@ namespace CiviKitchen\Ckconform\Check;
 
 use CiviKitchen\Ckconform\Check;
 use CiviKitchen\Ckconform\Context;
+use CiviKitchen\Ckconform\Policy;
 use CiviKitchen\Ckconform\Reporter;
 
 /**
@@ -30,6 +31,7 @@ final class ComposeProjectNameCheck implements Check
             $named[$file] = preg_match('/^name:[ \t]*\S/m', $context->read($file) ?? '') === 1;
         }
 
+        $included = $this->includedByNamed($context, $named);
         $unnamed = [];
         foreach ($context->composeFiles() as $file) {
             // A root-level file derives the repo's own, unique directory name.
@@ -38,7 +40,7 @@ final class ComposeProjectNameCheck implements Check
             }
             // [ \t] rather than \s: \s matches the newline, so a bare "name:"
             // would be satisfied by the first word of the NEXT line.
-            if (!$named[$file] && !$this->mergedIntoNamedBase($file, $named)) {
+            if (!$named[$file] && !$this->mergedIntoNamedBase($file, $named) && !in_array($file, $included, true)) {
                 $unnamed[] = $file;
             }
         }
@@ -53,6 +55,30 @@ final class ComposeProjectNameCheck implements Check
             . ' — compose falls back to the directory name, so every stack kept in .docker/'
             . ' shares one project'
         );
+    }
+
+    /**
+     * Files a named compose file pulls in with `include:`; they join its project.
+     *
+     * @param array<string, bool> $named
+     * @return list<string>
+     */
+    private function includedByNamed(Context $context, array $named): array
+    {
+        $included = [];
+        foreach (array_keys(array_filter($named)) as $file) {
+            $entries = Policy::parseYaml($context->read($file) ?? '')['include'] ?? [];
+            foreach (is_array($entries) ? $entries : [] as $entry) {
+                $paths = is_array($entry) ? ($entry['path'] ?? []) : $entry;
+                foreach ((array) $paths as $path) {
+                    if (is_string($path)) {
+                        $included[] = dirname($file) === '.' ? $path : dirname($file) . '/' . $path;
+                    }
+                }
+            }
+        }
+
+        return $included;
     }
 
     /**

@@ -19,7 +19,7 @@ final class ComposeSidecarsCheckTest extends CheckTestCase
             '.docker/docker-compose.yml' => "name: myext\n\ninclude:\n  - docker-compose.sidecars.yml\n\n"
                 . "services:\n  app:\n    image: x:1\n  db:\n    image: mariadb:11.4\n",
             '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
-        ]);
+        ], git: true);
         $this->assertOk($this->run_(new ComposeSidecarsCheck(), $context));
     }
 
@@ -30,21 +30,54 @@ final class ComposeSidecarsCheckTest extends CheckTestCase
             '.docker/docker-compose.yml' => "name: myext\nservices:\n  app:\n    image: x:1\n"
                 . "  maildev:\n    image: maildev/maildev:2.1.0\n  browser:\n    image: chromedp/headless-shell:151.0.7922.109\n",
             '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
-        ]);
+        ], git: true);
         $this->assertFails(
             $this->run_(new ComposeSidecarsCheck(), $context),
-            'does not include docker-compose.sidecars.yml and it defines maildev, browser itself',
+            '.docker/docker-compose.yml maildev (maildev/maildev:2.1.0), .docker/docker-compose.yml browser',
         );
     }
 
-    /** A repo-only service named like no sidecar is the repo's own. */
-    public function testAnIncludedStackWithItsOwnExtraServicePasses(): void
+    /** A second instance under another name, in another compose file, is still a pin of its own. */
+    public function testASecondInstanceWithItsOwnTagFails(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "name: myext\ninclude: [docker-compose.sidecars.yml]\nservices:\n  app:\n    image: x:1\n",
+            '.docker/docker-compose.e2e.yml' => "name: myext-e2e\nservices:\n  maildev2:\n    image: \"maildev/maildev:2.2.1\"\n",
+            '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
+        ], git: true);
+        $this->assertFails($this->run_(new ComposeSidecarsCheck(), $context), '.docker/docker-compose.e2e.yml maildev2');
+    }
+
+    /** The documented way to a second instance: extend the managed service, override only what differs. */
+    public function testASecondInstanceThatExtendsTheSidecarPasses(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "name: myext\ninclude: [docker-compose.sidecars.yml]\nservices:\n  app:\n    image: x:1\n",
+            '.docker/docker-compose.e2e.yml' => "name: myext-e2e\nservices:\n  maildev2:\n"
+                . "    extends: {file: docker-compose.sidecars.yml, service: maildev}\n    ports: !override [\"127.0.0.1::1080\"]\n",
+            '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
+        ], git: true);
+        $this->assertOk($this->run_(new ComposeSidecarsCheck(), $context));
+    }
+
+    /** A deliberately minimal stack (app and db only) has no sidecar pin to drift. */
+    public function testAMinimalStackWithoutSidecarsPasses(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "name: myext\nservices:\n  app:\n    image: x:1\n  db:\n    image: mariadb:11.4\n",
+            '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
+        ], git: true);
+        $this->assertOk($this->run_(new ComposeSidecarsCheck(), $context));
+    }
+
+    /** A repo-only service on another image is the repo's own. */
+    public function testAnUnrelatedImagePasses(): void
     {
         $context = $this->repo([
             '.docker/docker-compose.yml' => "name: myext\ninclude: [docker-compose.sidecars.yml]\n"
-                . "services:\n  app:\n    image: x:1\n  redis:\n    image: redis:7.4\n",
+                . "services:\n  app:\n    image: x:1\n  mail:\n    image: axllent/mailpit:v1.27\n",
             '.docker/docker-compose.sidecars.yml' => self::SIDECARS,
-        ]);
+        ], git: true);
         $this->assertOk($this->run_(new ComposeSidecarsCheck(), $context));
     }
 
@@ -53,7 +86,7 @@ final class ComposeSidecarsCheckTest extends CheckTestCase
     {
         $context = $this->repo([
             '.docker/docker-compose.yml' => "name: myext\nservices:\n  maildev:\n    image: maildev/maildev:2.1.0\n",
-        ]);
+        ], git: true);
         $this->assertSilent($this->run_(new ComposeSidecarsCheck(), $context));
     }
 }

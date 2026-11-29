@@ -34,4 +34,14 @@ final class ImageReference
 
         return $lastColon === false || ($lastSlash !== false && $lastColon < $lastSlash);
     }
+
+    /** The image without tag and digest: `maildev/maildev:2.2.1` is `maildev/maildev`. */
+    public static function repository(string $reference): string
+    {
+        $image = explode('@', self::unquote($reference), 2)[0];
+        $lastColon = strrpos($image, ':');
+        $lastSlash = strrpos($image, '/');
+
+        return $lastColon !== false && ($lastSlash === false || $lastColon > $lastSlash) ? substr($image, 0, $lastColon) : $image;
+    }
 }

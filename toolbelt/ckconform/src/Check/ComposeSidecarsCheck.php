@@ -10,12 +10,12 @@ use CiviKitchen\Ckconform\Policy;
 use CiviKitchen\Ckconform\Reporter;
 
 /**
- * The dev stack takes maildev, phpMyAdmin and the browser from the managed
- * sidecars file. A copy of one in the repo's own compose file keeps its own pin.
+ * The images of the managed sidecars file (maildev, phpMyAdmin, the browser)
+ * are pinned there only. A service elsewhere that names one keeps its own pin;
+ * it includes the file or extends the service instead. A stack without them passes.
  */
 final class ComposeSidecarsCheck implements Check
 {
-    private const DEV = '.docker/docker-compose.yml';
     private const SIDECARS = '.docker/docker-compose.sidecars.yml';
 
     public function name(): string
@@ -25,35 +25,45 @@ final class ComposeSidecarsCheck implements Check
 
     public function run(Context $context, Reporter $reporter): void
     {
-        $dev = $context->read(self::DEV);
-        $sidecars = $context->read(self::SIDECARS);
-        if ($dev === null || $sidecars === null) {
+        $provided = Policy::parseYaml($context->read(self::SIDECARS) ?? '')['services'] ?? null;
+        if (!is_array($provided)) {
             return;
         }
-        $devConfig = Policy::parseYaml($dev);
-        $provided = Policy::parseYaml($sidecars)['services'] ?? null;
-        if (!is_array($devConfig) || !is_array($provided)) {
-            return;
+        $images = [];
+        foreach ($provided as $service) {
+            if (is_array($service) && is_string($service['image'] ?? null)) {
+                $images[] = ImageReference::repository($service['image']);
+            }
         }
 
-        $problems = [];
-        $include = $devConfig['include'] ?? [];
-        if (!in_array(basename(self::SIDECARS), is_array($include) ? $include : [], true)) {
-            $problems[] = 'it does not include ' . basename(self::SIDECARS);
-        }
-        $own = is_array($devConfig['services'] ?? null) ? $devConfig['services'] : [];
-        $copies = array_values(array_intersect(array_keys($own), array_keys($provided)));
-        if ($copies !== []) {
-            $problems[] = 'it defines ' . implode(', ', $copies) . ' itself';
+        $pinned = [];
+        foreach ($context->composeFiles() as $file) {
+            if ($file === self::SIDECARS) {
+                continue;
+            }
+            // Custom tags: compose's `!override` and `!reset` are ordinary in an override file.
+            $config = Policy::parseYaml($context->read($file) ?? '', $error, true);
+            if ($error !== null) {
+                $reporter->warn("{$file} {$error}; its images were not compared with the sidecars");
+                continue;
+            }
+            $services = is_array($config) ? ($config['services'] ?? null) : null;
+            foreach (is_array($services) ? $services : [] as $name => $service) {
+                $image = is_array($service) ? ($service['image'] ?? null) : null;
+                if (is_string($image) && in_array(ImageReference::repository($image), $images, true)) {
+                    $pinned[] = "{$file} {$name} ({$image})";
+                }
+            }
         }
 
-        if ($problems !== []) {
+        if ($pinned !== []) {
             $reporter->fail(
-                self::DEV . ': ' . implode(' and ', $problems) . ' — drop the sidecar services and add'
-                . ' `include: [' . basename(self::SIDECARS) . ']`, so the stack runs the versions civikitchen keeps'
+                'a sidecar image pinned outside ' . self::SIDECARS . ': ' . implode(', ', $pinned)
+                . ' — include that file, or for a second instance `extends: {file: docker-compose.sidecars.yml,'
+                . ' service: <name>}`, so the stack runs the versions civikitchen keeps'
             );
         } else {
-            $reporter->ok('the dev stack takes its sidecars from ' . self::SIDECARS);
+            $reporter->ok('every sidecar image is pinned in ' . self::SIDECARS);
         }
     }
 }

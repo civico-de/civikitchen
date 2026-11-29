@@ -45,10 +45,14 @@ except that a break the consumers are adjusted for ships as a minor, marked
   `.docker/docker-compose.yml` into `.docker/docker-compose.sidecars.yml`, which
   `ckinit --update` writes and keeps current, so every repository runs the same
   versions (now Maildev 2.2.1, phpMyAdmin 5.2.3, headless-shell
-  158.0.8127.18). The new ckconform check compose-sidecars fails until the dev
-  compose file drops its own `maildev`, `phpmyadmin` and `browser` services
-  and adds `include: [docker-compose.sidecars.yml]` below `name:`. The e2e job
-  and `ck ab --browser` take their maildev and browser from the same file.
+  158.0.8127.18). The new ckconform check compose-sidecars fails on any
+  compose service that names one of these images with a tag of its own: drop
+  the `maildev`, `phpmyadmin` and `browser` services from the dev compose file
+  and add `include: [docker-compose.sidecars.yml]` below `name:`; a second
+  instance extends the managed service
+  ([dev stack](docs/extension-development.md#the-dev-stack)). A stack without
+  sidecars passes. The e2e job and `ck ab --browser` take their maildev and
+  browser from the same file.
 
 ### Fixed
 
