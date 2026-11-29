@@ -39,6 +39,7 @@ final class Registry
         Check\MonorepoVersionLockstepCheck::class,
         Check\ConfigWithoutRunnerCheck::class,
         Check\RequiredExtensionsCheck::class,
+        Check\RequiresVersionCheck::class,
         Check\MonorepoRequiresMountedCheck::class,
         Check\MixinDeclarationCheck::class,
         Check\MixinVersionCheck::class,
