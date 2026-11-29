@@ -38,6 +38,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
   `mbstring`, `curl`, …) and those PHP enables by default (`filter`, `ctype`,
   `dom`, …). A repo using `filter_var()` no longer fails on a shadow
   `ext-filter`; optional extensions such as `gd` or `redis` are still reported.
+- **The browser container runs `chromedp/headless-shell:158.0.8127.18`**
+  (was 152) in the extension template, the examples and `ck demo`/`ck steps`.
 
 ### Fixed
 

@@ -16,7 +16,7 @@ final class StandaloneStack
     // The images' start period plus every retry of their healthcheck.
     private const BOOT_SECONDS = 900;
     // Headless Chrome for Civi\Test\MinkBase; the same pin as the extension template's browser service.
-    public const BROWSER_IMAGE = 'chromedp/headless-shell:152.0.7939.3';
+    public const BROWSER_IMAGE = 'chromedp/headless-shell:158.0.8127.18';
 
     public function __construct(private readonly Runner $runner)
     {
