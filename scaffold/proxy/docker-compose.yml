@@ -1,0 +1,25 @@
+# One proxy per machine: routes http://<name>.localhost to the dev stack whose
+# service asks for that name with traefik.* labels. ckup starts it.
+name: civikitchen-proxy
+
+services:
+  proxy:
+    image: traefik:v3.8.0
+    restart: unless-stopped
+    # The host's network reaches every stack without joining its network.
+    network_mode: host
+    # Environment, not flags, so that `traefik healthcheck` reads the same config.
+    environment:
+      TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: "127.0.0.1:80"
+      TRAEFIK_PROVIDERS_DOCKER: "true"
+      TRAEFIK_PROVIDERS_DOCKER_EXPOSEDBYDEFAULT: "false"
+      TRAEFIK_PING: "true"
+      TRAEFIK_PING_ENTRYPOINT: web
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Fails when port 80 belongs to something else, which `up --wait` reports.
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 2s
+      timeout: 2s
+      retries: 5

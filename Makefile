@@ -160,7 +160,7 @@ test-rector: $(PHPUNIT) $(VENDOR_STAMP) ## The rector rules' fixture tests
 	php $(PHPUNIT) -c toolbelt/rector/phpunit.xml.dist
 
 # ckinit stamps the template into every extension repo; --check gates their CI.
-test-ckinit: $(VENDOR_STAMP) ## ckinit seed/update/check integration checks, ckup port picking, the ckx and ck wrappers, the ck image entrypoint
+test-ckinit: $(VENDOR_STAMP) ## ckinit seed/update/check integration checks, ckup, the ckx and ck wrappers, the ck image entrypoint
 	bash tests/ckinit/test-ckinit.sh
 	bash tests/ckinit/test-ckinit-wrapper.sh
 	bash tests/ckinit/test-ckup.sh

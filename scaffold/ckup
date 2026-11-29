@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# ckup — start an extension's dev stack: write missing CK_*_PORT values to
-# .docker/.env with the first free port, install vendor/, then `compose up -d`.
-# The image is CI's :standalone-<minor> unless CIVIKITCHEN_IMAGE is set.
+# ckup — start an extension's dev stack: install vendor/, start the proxy that
+# routes http://<name>.localhost to the stacks (CK_PROXY=0 leaves it out), then
+# `compose up -d`. The image is CI's :standalone-<minor> unless CIVIKITCHEN_IMAGE
+# is set.
 #
 # Usage, from anywhere inside the extension repo:  ckup [compose up args]
 set -euo pipefail
@@ -10,7 +11,6 @@ set -euo pipefail
 tool="ckup"
 die() { echo "$tool: $*" >&2; exit 2; }
 
-: "${CK_PORT_CHECK:=ck_port_free}"
 : "${CK_POLICY_READ:=ck_policy_civicrm}"
 checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
@@ -20,37 +20,6 @@ while [[ ! -f "$dir/.docker/docker-compose.yml" ]]; do
   dir="$(dirname "$dir")"
 done
 env_file="$dir/.docker/.env"
-
-# A port is taken when something on the host accepts a connection on it.
-ck_port_free() {
-  ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
-}
-
-# Variable, default; appends the first free port to .env when the variable is
-# not there yet and marks it as taken for the rest of this run.
-taken=""
-assign() {
-  local name="$1" port="$2" existing
-  existing="$( [[ -f "$env_file" ]] && sed -n "s/^${name}=//p" "$env_file" | tail -1 || true)"
-  if [[ -n "$existing" ]]; then
-    # Kept as it is, and off limits for the variables still to be assigned —
-    # a stopped stack's port probes as free.
-    taken="${taken},${existing}"
-    return 0
-  fi
-  while [[ ",${taken}," == *",${port},"* ]] || ! "$CK_PORT_CHECK" "$port"; do
-    port=$((port + 1))
-    [[ "$port" -le 65535 ]] || die "no free port for $name"
-  done
-  taken="${taken},${port}"
-  printf '%s=%s\n' "$name" "$port" >> "$env_file"
-  echo "$tool: $name=$port"
-}
-
-assign CK_HTTP_PORT 8080
-assign CK_MAILDEV_PORT 1080
-assign CK_SMTP_PORT 1025
-assign CK_PMA_PORT 8081
 
 # policy.civicrm through ckconform, the one civikitchen.yaml parser, from the
 # image (the host needs only bash and Docker); runs in the extension directory.
@@ -89,6 +58,16 @@ chmod 0777 snapshots
 docker compose run --rm --no-deps -T -u "$(id -u):$(id -g)" -e HOME=/tmp \
   --entrypoint sh app -c 'exec ck internal composer-install /var/www/html/ext/*/' \
   || die "composer install failed in a mounted extension (output above)"
+if [[ "${CK_PROXY:-1}" != "0" ]]; then
+  # -p, because a COMPOSE_PROJECT_NAME in the environment beats the file's name.
+  docker compose -p civikitchen-proxy -f "$checkout/scaffold/proxy/docker-compose.yml" up -d --wait \
+    || die "the proxy did not start; it needs Docker host networking and port 80 (docker logs civikitchen-proxy-proxy-1)"
+fi
 docker compose up -d "$@"
-http_port="$(sed -n 's/^CK_HTTP_PORT=//p' "$env_file" | tail -1)"
-echo "$tool: CiviCRM at http://localhost:${http_port}"
+# Every address a service asks the proxy for.
+urls="$(docker compose ps --format '{{.Label "civikitchen.url"}}' | sort -u | grep . || true)"
+if [[ -n "$urls" ]]; then
+  echo "$tool: $(tr '\n' ' ' <<<"$urls")"
+else
+  echo "$tool: no service carries a civikitchen.url label; the stack publishes its own ports"
+fi

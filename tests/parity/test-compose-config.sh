@@ -40,5 +40,20 @@ elif [[ "$browser" != '{"image":"'"$(php tests/parity/workflow-value.php "$sidec
   echo "FAIL: the extended browser is $browser" >&2
   rc=1
 fi
+# The dev stack publishes no host port: the proxy routes each service by a name
+# of its own, to a port the service names. Router names end in -app, -mail or
+# -pma, so the app of a stack "x-mail" and the maildev of "x" differ.
+dev=$(DOCKER_HOST=unix:///nonexistent docker compose -p myext -f scaffold/template/extension/.docker/docker-compose.yml --profile pma config --format json)
+routed=$(jq -c '[.services[] | select(.ports) | "ports"] + [.services | to_entries[] | select(.value.labels["traefik.enable"]) | .key as $s | .value.labels
+  | [$s, .["civikitchen.url"], (to_entries | map(select(.key | endswith(".rule")) | .key + "=" + .value) | join(",")), (to_entries | map(select(.key | endswith(".server.port")) | .key + "=" + .value) | join(","))]]' <<<"$dev")
+want='[["app","http://myext.localhost","traefik.http.routers.myext-app.rule=Host(`myext.localhost`)","traefik.http.services.myext-app.loadbalancer.server.port=80"],["maildev","http://mail.myext.localhost","traefik.http.routers.myext-mail.rule=Host(`mail.myext.localhost`)","traefik.http.services.myext-mail.loadbalancer.server.port=1080"],["phpmyadmin","http://pma.myext.localhost","traefik.http.routers.myext-pma.rule=Host(`pma.myext.localhost`)","traefik.http.services.myext-pma.loadbalancer.server.port=80"]]'
+if [[ "$routed" != "$want" ]]; then
+  echo "FAIL: the dev stack's routed services are $routed" >&2
+  rc=1
+fi
+if [[ "$(jq -r '.services.app.environment.CIVIKITCHEN_SITE_URL' <<<"$dev")" != http://myext.localhost ]]; then
+  echo "FAIL: the dev stack's site URL is not the name the proxy routes" >&2
+  rc=1
+fi
 [[ "$rc" -eq 0 ]] || exit 1
 echo "compose config: ok"

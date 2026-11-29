@@ -34,8 +34,9 @@ git -C "$ext" add -A
 git -C "$ext" -c user.name=e2e -c user.email=e2e@example.org commit -qm "Scaffold"
 
 # --pull missing overrides the template's pull_policy: always, so the image
-# under test is used as built. app and its db are all the gates need.
-(cd "$ext" && "$root/scaffold/ckup" --pull missing --wait --wait-timeout 900 app)
+# under test is used as built. app and its db are all the gates need, and they
+# run in the container, so no proxy.
+(cd "$ext" && CK_PROXY=0 "$root/scaffold/ckup" --pull missing --wait --wait-timeout 900 app)
 
 (cd "$ext" && "$root/scaffold/ckx" ck ci)
 echo "e2e-ckcreate: ok"

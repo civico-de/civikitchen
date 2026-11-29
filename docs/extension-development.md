@@ -26,7 +26,7 @@ The commands on this page use the host-side scripts in `scaffold/`:
 
 | Script | Purpose |
 |---|---|
-| `ckup` | Starts the dev stack on free ports, after a composer install |
+| `ckup` | Starts the dev stack and the proxy that routes its names, after a composer install |
 | `ckx` | Runs a command in the stack, in the matching extension directory |
 | `ckcreate` | Generates a new extension with the tooling layer |
 | `ckinit` | Applies, checks or updates the tooling layer on an existing extension |
@@ -67,12 +67,30 @@ the data survives. A recreated container re-applies profile, locales and
 extensions but does not run the init hooks a second time. With `-v` the volume
 goes too, and the next start is a fresh install.
 
-Several stacks on one machine collide on host ports. The template's compose
-file reads its ports from a gitignored `.docker/.env` (keys CK_HTTP_PORT,
-CK_MAILDEV_PORT, CK_SMTP_PORT, CK_PMA_PORT). ckup adds each missing key with
-the first free port at or above its default and keeps the keys already there,
-then runs `docker compose up -d` with any further arguments. Without the file
-the ports are 8080 (web), 1080 (Maildev), 1025 (SMTP) and 8081 (phpMyAdmin).
+The stack publishes no host port. It is reached by names built from the
+compose project name, the `name:` of the compose file:
+
+| Service | Address |
+|---|---|
+| CiviCRM | `http://<name>.localhost` |
+| Maildev | `http://mail.<name>.localhost` |
+| phpMyAdmin | `http://pma.<name>.localhost` |
+
+`*.localhost` resolves to the machine itself without configuration. ckup starts
+one proxy per machine (`scaffold/proxy/docker-compose.yml`, Traefik on port 80
+of the loopback interface) that routes each name to the service asking for it
+with `traefik.*` labels, so any number of stacks run side by side. The proxy
+stays up across stacks and restarts with Docker; a stack started with plain
+`docker compose up -d` is reachable while it runs. Three things to know:
+
+- A name answers 404 until its container is healthy, that is during the first
+  boot.
+- The proxy needs Docker's host networking, which Docker Desktop offers as a
+  setting, and port 80. ckup stops with the reason when it does not come up.
+  `CK_PROXY=0 ckup` starts the stack without the proxy, for a machine with a
+  router of its own.
+- The proxy reads the Docker socket to find the stacks. It is for a development
+  machine; CI stacks publish a port instead.
 
 Maildev, phpMyAdmin and the headless Chrome for `Civi\Test\MinkBase` come
 from `.docker/docker-compose.sidecars.yml`, which the dev compose file includes.
@@ -87,7 +105,9 @@ file, extends the managed service and overrides only what differs:
 services:
   maildev2:
     extends: {file: docker-compose.sidecars.yml, service: maildev}
-    ports: !override ["127.0.0.1::1080"]
+    # The first instance keeps the routed name; this one publishes a port.
+    labels: !reset []
+    ports: ["127.0.0.1::1080"]
 ```
 
 The ckconform check compose-sidecars fails on any compose service that names a
@@ -95,8 +115,7 @@ sidecar image with a tag of its own.
 
 phpMyAdmin is opt-in, like the browser service. Add `COMPOSE_PROFILES=pma` to
 `.docker/.env` (ckup keeps the line, and compose reads it on every call), or
-start it once with `docker compose --profile pma up -d`. Its port is assigned
-either way, so it stays the same when you switch it on later.
+start it once with `docker compose --profile pma up -d`.
 
 ckup runs the image CI runs: `:standalone-<minor>` when `civikitchen.yaml` sets
 `policy.civicrm`, otherwise the compose file's default. `CIVIKITCHEN_IMAGE` in
@@ -324,8 +343,9 @@ same way. The managed tests/e2e/lib.sh carries the shared plumbing:
   (as that CiviCRM user when given) or a query; inline PHP goes through
   `cv_scr /dev/stdin <<< "$code"`
 - `hit`, `body_lacks`, `cfg_value` and `auth_header` for HTTP calls with
-  `$BASE_URL`, which defaults to the app's published port
-- the maildev helpers, with `$MAILDEV_URL` taken from maildev's published port
+  `$BASE_URL`, which defaults to the app's published port, or without one to
+  the name the proxy routes
+- the maildev helpers, with `$MAILDEV_URL` found the same way
 
 A suite's domain helpers go into `tests/e2e/lib.local.sh`, which lib.sh
 sources last. They can use everything above and override its defaults.

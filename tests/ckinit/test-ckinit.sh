@@ -933,8 +933,13 @@ mkdir -p "$work/fakebin" "$work/site"
 cat > "$work/fakebin/docker" <<'SH'
 #!/bin/sh
 case "$*" in
+  "compose port "*) [ "${FAKE_PORTS:-1}" = 1 ] || exit 0 ;;
+esac
+case "$*" in
   "compose port app 80") echo "0.0.0.0:8123" ;;
   "compose port maildev 1080") echo "${FAKE_MAILDEV:-0.0.0.0:1091}" ;;
+  'compose ps --format {{.Label "civikitchen.url"}} app') echo "${FAKE_ROUTED:-}" ;;
+  'compose ps --format {{.Label "civikitchen.url"}} maildev') echo "${FAKE_ROUTED:+http://mail.${FAKE_ROUTED#http://}}" ;;
   *"civicrm.standalone.php"*) echo "${FAKE_FLAVOR:-standalone}" ;;
   *) echo "compose:$*"; [ -t 0 ] || cat ;;
 esac
@@ -973,6 +978,9 @@ grep -q 'does not answer' <<<"$out" || { echo "lib.sh guessed a flavor for a sta
 # A half override is probed like none; an unpublished port (:0) is no URL.
 out=$(CK_APP_USER=buildkit FAKE_MAILDEV='0.0.0.0:0' via_compose 'set -u; . "$1"; echo "[$MAILDEV_URL]"; cv ext:list' _ "$lib" </dev/null)
 [ "$out" = $'[]\ncompose:compose exec -T -u www-data -w /var/www/html app cv ext:list' ] || { echo "lib.sh override or port 0: $out" >&2; exit 1; }
+# Without published ports they follow the names the proxy routes.
+out=$(FAKE_ROUTED=http://myext.localhost FAKE_PORTS=0 via_compose '. "$1"; echo "$BASE_URL $MAILDEV_URL"' _ "$lib" </dev/null)
+[ "$out" = 'http://myext.localhost http://mail.myext.localhost' ] || { echo "lib.sh routed names: $out" >&2; exit 1; }
 # cv_scr hands the host file to the container on stdin.
 printf '<?php echo 1;\n' > "$work/seed.php"
 out=$(via_compose '. "$1"; cv_scr "$2"' _ "$lib" "$work/seed.php")

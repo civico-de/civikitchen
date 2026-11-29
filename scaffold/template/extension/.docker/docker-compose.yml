@@ -2,14 +2,14 @@
 # phpMyAdmin opt-in.
 #
 # Usage:
-#   /path/to/civikitchen/scaffold/ckup     # composer install, free host ports, `up -d`
-#   cd .docker && docker compose up -d     # default ports below; no composer install
+#   /path/to/civikitchen/scaffold/ckup     # composer install, the proxy, `up -d`
+#   cd .docker && docker compose up -d     # no composer install; the proxy must run
 #
-# URLs:  CiviCRM http://localhost:${CK_HTTP_PORT:-8080} (admin/admin)
-#        maildev :${CK_MAILDEV_PORT:-1080} · phpMyAdmin :${CK_PMA_PORT:-8081}
+# URLs:  CiviCRM http://<name>.localhost (admin/admin), <name> being `name:` below
+#        maildev http://mail.<name>.localhost · phpMyAdmin http://pma.<name>.localhost
 #        (opt-in: COMPOSE_PROFILES=pma in .docker/.env, or --profile pma)
 #
-# Host ports come from .docker/.env (gitignored; ckup writes it).
+# No host port is published: ckup's proxy routes the names to the services.
 # Re-provision from scratch: docker compose down -v && up -d
 #
 # Every gate the shared CI runs, in the container:
@@ -31,13 +31,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "${CK_HTTP_PORT:-8080}:80"
+    # ckup's proxy routes this name to the container's port 80. Every router
+    # name ends in its service's suffix, so no two stacks share one.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-app.rule=Host(`${COMPOSE_PROJECT_NAME}.localhost`)
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}-app.loadbalancer.server.port=80
+      - civikitchen.url=http://${COMPOSE_PROJECT_NAME}.localhost
     # The DB connection is the image default, matching the db service below.
     environment:
       CIVICRM_AUTO_INSTALL: "1"
-      # Must match the host:port opened in the browser (asset URLs).
-      CIVIKITCHEN_SITE_URL: "http://localhost:${CK_HTTP_PORT:-8080}"
+      # Must match the address opened in the browser (asset URLs).
+      CIVIKITCHEN_SITE_URL: "http://${COMPOSE_PROJECT_NAME}.localhost"
       CIVIKITCHEN_DEMO_USER: admin
       # Dependencies, config, seed records and API users: profiles/dev/profile.json.
       CIVIKITCHEN_PROFILE: dev

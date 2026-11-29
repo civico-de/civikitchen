@@ -26,7 +26,7 @@ civikitchen/scaffold/ckcreate myext \
     --author "Example Maintainer" --email dev@example.org --copyright "Example Org"
 cd myext
 git add -A && git commit -m "Scaffold myext"   # after reviewing it
-../civikitchen/scaffold/ckup --wait --wait-timeout 900   # dev stack on free ports; waits out the first boot
+../civikitchen/scaffold/ckup --wait --wait-timeout 900   # dev stack at http://myext.localhost; waits out the first boot
 ../civikitchen/scaffold/ckx ck ci                         # tests and every check, as CI runs them
 ```
 

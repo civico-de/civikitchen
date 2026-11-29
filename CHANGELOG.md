@@ -53,6 +53,21 @@ except that a break the consumers are adjusted for ships as a minor, marked
   ([dev stack](docs/extension-development.md#the-dev-stack)). A stack without
   sidecars passes. The e2e job and `ck ab --browser` take their maildev and
   browser from the same file.
+- **Breaking: a dev stack is reached by name and publishes no port.** CiviCRM
+  is at `http://<name>.localhost`, Maildev at `http://mail.<name>.localhost`
+  and phpMyAdmin at `http://pma.<name>.localhost`, `<name>` being the compose
+  project name. `ckup` starts one proxy per machine on port 80 that routes the
+  names, so stacks no longer collide; it writes no ports to `.docker/.env`, and
+  `CK_HTTP_PORT`, `CK_MAILDEV_PORT`, `CK_SMTP_PORT` and `CK_PMA_PORT` are gone.
+  In `.docker/docker-compose.yml`, replace the app's `ports:` by the four
+  labels of the
+  [template](scaffold/template/extension/.docker/docker-compose.yml) and set
+  `CIVIKITCHEN_SITE_URL: "http://${COMPOSE_PROJECT_NAME}.localhost"`, then run
+  `ckup`: the recreated container takes the new address and the database stays.
+  Until then the app keeps its port while Maildev and phpMyAdmin already
+  answer by name. The managed tests/e2e/lib.sh finds either. CI stacks are
+  unchanged ([dev stack](docs/extension-development.md#the-dev-stack),
+  [ADR-0021](docs/adr/0021-dev-stacks-are-reached-by-name.md)).
 
 ### Fixed
 
