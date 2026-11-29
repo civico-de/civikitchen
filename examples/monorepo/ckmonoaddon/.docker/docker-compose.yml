@@ -32,7 +32,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${CK_BIND_ADDRESS:+${CK_BIND_ADDRESS}:}${CK_HTTP_PORT:-8080}:80"
+      - "${CK_HTTP_PORT:-8080}:80"
     # The DB connection is the image default, matching the db service below.
     environment:
       CIVICRM_AUTO_INSTALL: "1"

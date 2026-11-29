@@ -73,8 +73,6 @@ CK_MAILDEV_PORT, CK_SMTP_PORT, CK_PMA_PORT). ckup adds each missing key with
 the first free port at or above its default and keeps the keys already there,
 then runs `docker compose up -d` with any further arguments. Without the file
 the ports are 8080 (web), 1080 (Maildev), 1025 (SMTP) and 8081 (phpMyAdmin).
-The ports listen on every host interface; `CK_BIND_ADDRESS=127.0.0.1` in the
-same file keeps them on the machine itself.
 
 Maildev, phpMyAdmin and the headless Chrome for `Civi\Test\MinkBase` come
 from `.docker/docker-compose.sidecars.yml`, which the dev compose file includes.
