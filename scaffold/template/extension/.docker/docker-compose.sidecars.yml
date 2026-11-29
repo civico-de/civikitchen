@@ -6,8 +6,8 @@ services:
   maildev:
     image: maildev/maildev:2.2.1
     ports:
-      - "${CK_MAILDEV_PORT:-1080}:1080"
-      - "${CK_SMTP_PORT:-1025}:1025"
+      - "${CK_BIND_ADDRESS:+${CK_BIND_ADDRESS}:}${CK_MAILDEV_PORT:-1080}:1080"
+      - "${CK_BIND_ADDRESS:+${CK_BIND_ADDRESS}:}${CK_SMTP_PORT:-1025}:1025"
 
   # Opt-in: COMPOSE_PROFILES=pma in .docker/.env (ckup keeps it), or
   # docker compose --profile pma up -d.
@@ -17,7 +17,7 @@ services:
     depends_on:
       - db
     ports:
-      - "${CK_PMA_PORT:-8081}:80"
+      - "${CK_BIND_ADDRESS:+${CK_BIND_ADDRESS}:}${CK_PMA_PORT:-8081}:80"
     environment:
       PMA_HOST: db
 

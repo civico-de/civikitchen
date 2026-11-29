@@ -40,5 +40,14 @@ elif [[ "$browser" != '{"image":"'"$(php tests/parity/workflow-value.php "$sidec
   echo "FAIL: the extended browser is $browser" >&2
   rc=1
 fi
+# CK_BIND_ADDRESS binds every published port of the dev stack; unset, none is bound.
+dev=(-f scaffold/template/extension/.docker/docker-compose.yml --profile pma)
+for bind in "" 127.0.0.1; do
+  ips=$(CK_BIND_ADDRESS=$bind DOCKER_HOST=unix:///nonexistent docker compose "${dev[@]}" config --format json | jq -c '[.services[].ports // [] | .[] | .host_ip // ""] | unique')
+  if [[ "$ips" != "[\"$bind\"]" ]]; then
+    echo "FAIL: with CK_BIND_ADDRESS='$bind' the dev stack publishes on $ips" >&2
+    rc=1
+  fi
+done
 [[ "$rc" -eq 0 ]] || exit 1
 echo "compose config: ok"

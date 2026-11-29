@@ -28,6 +28,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
   `:wordpress-master`, `:joomla-master` and `:backdrop-master` are the buildkit
   flavors on civicrm-core master, built, boot-tested and promoted daily by
   *Build Git Images*, each on its own.
+- **`CK_BIND_ADDRESS`** in `.docker/.env` binds the dev stack's published
+  ports to one host address, such as `127.0.0.1` to keep the app, Maildev and
+  phpMyAdmin off the network. Unset, the ports listen on every interface as
+  before.
 
 ### Changed
 
