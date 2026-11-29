@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.75.0] - 2026-11-29
+
 ### Added
 
 - **`ck steps <site-url> <steps.ts>`** runs a steps module, the one
@@ -38,8 +40,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
   `mbstring`, `curl`, …) and those PHP enables by default (`filter`, `ctype`,
   `dom`, …). A repo using `filter_var()` no longer fails on a shadow
   `ext-filter`; optional extensions such as `gd` or `redis` are still reported.
-- **The browser container runs `chromedp/headless-shell:158.0.8127.18`**
-  (was 152) in the extension template, the examples and `ck demo`/`ck steps`.
+- **Breaking: the dev stack's sidecars are a managed file.** Maildev,
+  phpMyAdmin and the headless Chrome moved from the seeded
+  `.docker/docker-compose.yml` into `.docker/docker-compose.sidecars.yml`, which
+  `ckinit --update` writes and keeps current, so every repository runs the same
+  versions (now Maildev 2.2.1, phpMyAdmin 5.2.3, headless-shell
+  158.0.8127.18). The new ckconform check compose-sidecars fails until the dev
+  compose file drops its own `maildev`, `phpmyadmin` and `browser` services
+  and adds `include: [docker-compose.sidecars.yml]` below `name:`. The e2e job
+  and `ck ab --browser` take their maildev and browser from the same file.
 
 ### Fixed
 
@@ -3198,7 +3207,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.74.1...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.75.0...HEAD
+[1.75.0]: https://github.com/civico-de/civikitchen/compare/v1.74.1...v1.75.0
 [1.74.1]: https://github.com/civico-de/civikitchen/compare/v1.74.0...v1.74.1
 [1.74.0]: https://github.com/civico-de/civikitchen/compare/v1.73.1...v1.74.0
 [1.73.1]: https://github.com/civico-de/civikitchen/compare/v1.73.0...v1.73.1
