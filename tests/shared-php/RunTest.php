@@ -159,6 +159,9 @@ final class RunRunner extends Runner
     /** @var list<string> the exec call of the command, after the compose file */
     public array $ran = [];
 
+    /** @var list<list<string>> */
+    public array $commands = [];
+
     public function which(string $program): ?string
     {
         return $program === 'docker' && !$this->docker ? null : "/fake/{$program}";
@@ -166,6 +169,11 @@ final class RunRunner extends Runner
 
     public function passthrough(array $command, ?array $environment = null, ?string $workingDirectory = null): int
     {
+        $this->commands[] = $command;
+        // Every stack command names the browser profile; the fake reads the verb after it.
+        if (($command[4] ?? null) === '--profile') {
+            array_splice($command, 4, 2);
+        }
         if ($command[4] === 'up') {
             $this->file = $command[3];
             $this->config = json_decode((string) file_get_contents($command[3]), true);

@@ -378,19 +378,19 @@ final class AbTest extends TestCase
         self::assertSame(0, $status);
         foreach (['a', 'b'] as $side) {
             $browser = $runner->configs["ck-ab-standalone-6-16-vs-standalone-beta-{$side}"]['services']['browser'];
-            self::assertSame('service:app', $browser['network_mode']);
-            self::assertSame(StandaloneStack::BROWSER_IMAGE, $browser['image']);
+            self::assertSame(['file' => StandaloneStack::sidecars(), 'service' => 'browser'], $browser['extends']);
+        }
+        foreach (['up', 'down'] as $verb) {
+            $calls = array_filter($runner->commands, static fn (array $c): bool => in_array($verb, $c, true));
+            self::assertNotEmpty($calls);
+            foreach ($calls as $call) {
+                self::assertSame(['--profile', 'browser'], array_slice($call, 4, 2), "{$verb} without the browser profile");
+            }
         }
 
         $plain = new AbRunner();
         $this->ab($plain, ['standalone-6.16', 'standalone-beta', '--out', $this->out, '--', 'true']);
         self::assertArrayNotHasKey('browser', $plain->configs['ck-ab-standalone-6-16-vs-standalone-beta-a']['services']);
-    }
-
-    public function testBrowserImageMatchesTheExtensionTemplatePin(): void
-    {
-        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/scaffold/template/extension/.docker/docker-compose.yml');
-        self::assertStringContainsString('image: ' . StandaloneStack::BROWSER_IMAGE . "\n", $template);
     }
 
     public function testExposeAndPortOverridesPublishPortsAndPrintUrls(): void
@@ -692,6 +692,9 @@ final class AbRunner extends Runner
     /** @var list<string> */
     public array $surfaceCalls = [];
 
+    /** @var list<list<string>> */
+    public array $commands = [];
+
     public function which(string $program): ?string
     {
         return $program === 'docker' && !$this->docker ? null : "/fake/{$program}";
@@ -699,6 +702,11 @@ final class AbRunner extends Runner
 
     public function passthrough(array $command, ?array $environment = null, ?string $workingDirectory = null): int
     {
+        $this->commands[] = $command;
+        // Every stack command names the browser profile; the fake reads the verb after it.
+        if (($command[4] ?? null) === '--profile') {
+            array_splice($command, 4, 2);
+        }
         $side = $this->side($command[3]);
         if ($command[4] === 'up') {
             return in_array('--wait', $command, true) ? $this->bootStatus : 0;

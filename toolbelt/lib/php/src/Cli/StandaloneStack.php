@@ -15,8 +15,8 @@ final class StandaloneStack
     private const SOURCE_LOG = '/usr/local/share/civikitchen/civicrm-source.log';
     // The images' start period plus every retry of their healthcheck.
     private const BOOT_SECONDS = 900;
-    // Headless Chrome for Civi\Test\MinkBase; the same pin as the extension template's browser service.
-    public const BROWSER_IMAGE = 'chromedp/headless-shell:158.0.8127.18';
+    // The extension template's sidecars; its browser service is the headless Chrome for Civi\Test\MinkBase.
+    private const SIDECARS = '/scaffold/template/extension/.docker/docker-compose.sidecars.yml';
 
     public function __construct(private readonly Runner $runner)
     {
@@ -121,20 +121,24 @@ final class StandaloneStack
         }
         if ($browser) {
             $config['services']['browser'] = [
-                'image' => self::BROWSER_IMAGE,
+                'extends' => ['file' => self::sidecars(), 'service' => 'browser'],
                 'pull_policy' => 'missing',
-                'network_mode' => 'service:app',
-                // With the default 64 MB /dev/shm Chrome drops script loads (net::ERR_INSUFFICIENT_RESOURCES).
-                'shm_size' => '2gb',
             ];
         }
         file_put_contents($file, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
         return $file;
     }
 
+    /** The sidecars file in this checkout, or in the image that mirrors it. */
+    public static function sidecars(): string
+    {
+        return dirname(__DIR__, 5) . self::SIDECARS;
+    }
+
     public function up(string $file, bool $wait): void
     {
-        $command = ['docker', 'compose', '-f', $file, 'up', '-d'];
+        // The browser service keeps the template's opt-in profile; a stack without one ignores it.
+        $command = ['docker', 'compose', '-f', $file, '--profile', 'browser', 'up', '-d'];
         if ($wait) {
             array_push($command, '--wait', '--wait-timeout', (string) self::BOOT_SECONDS);
         }
@@ -181,7 +185,7 @@ final class StandaloneStack
     /** Removes containers and volumes; false when compose could not. */
     public function down(string $file): bool
     {
-        return $this->runner->passthrough(['docker', 'compose', '-f', $file, 'down', '-v', '--remove-orphans']) === 0;
+        return $this->runner->passthrough(['docker', 'compose', '-f', $file, '--profile', 'browser', 'down', '-v', '--remove-orphans']) === 0;
     }
 
     /** The CiviCRM version, plus the commits a git-built image names. */

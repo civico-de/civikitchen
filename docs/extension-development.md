@@ -74,6 +74,13 @@ the first free port at or above its default and keeps the keys already there,
 then runs `docker compose up -d` with any further arguments. Without the file
 the ports are 8080 (web), 1080 (Maildev), 1025 (SMTP) and 8081 (phpMyAdmin).
 
+Maildev, phpMyAdmin and the headless Chrome for `Civi\Test\MinkBase` come
+from `.docker/docker-compose.sidecars.yml`, which the dev compose file includes.
+civikitchen manages that file, so every repository runs the same sidecar
+versions and `ckinit --update` brings in a newer one. The ckconform check
+compose-sidecars fails when the dev compose file does not include it or defines
+one of its services itself.
+
 phpMyAdmin is opt-in, like the browser service. Add `COMPOSE_PROFILES=pma` to
 `.docker/.env` (ckup keeps the line, and compose reads it on every call), or
 start it once with `docker compose --profile pma up -d`. Its port is assigned
@@ -244,8 +251,8 @@ only after reviewing the conflicts.
 
 The template stays an interface after day one
 ([ADR-0013](adr/0013-managed-and-seeded-template-files.md)). Managed files stay
-byte-identical in every repository: the CI caller, the CI compose stack and the
-e2e helpers. Seeded files become the repository's own after the first copy:
+byte-identical in every repository: the CI caller, the CI compose stack, the dev
+stack's sidecars and the e2e helpers. Seeded files become the repository's own after the first copy:
 composer.json, the phpstan and PHPUnit configs, the dev compose file and
 .gitignore.
 

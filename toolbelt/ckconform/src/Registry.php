@@ -54,6 +54,7 @@ final class Registry
         Check\MovedRepositoryCheck::class,
         Check\ComposeFloatingTagCheck::class,
         Check\ComposeProjectNameCheck::class,
+        Check\ComposeSidecarsCheck::class,
         Check\PlaywrightDiagnosticsCheck::class,
         Check\WorkflowPermissionsCheck::class,
         Check\FrontEndApi3Check::class,

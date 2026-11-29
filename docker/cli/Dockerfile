@@ -24,6 +24,7 @@ COPY docker/cli/entrypoint.sh /usr/local/bin/ck-entrypoint
 COPY package.json package-lock.json /opt/civikitchen/
 COPY toolbelt/bin/ck /opt/civikitchen/toolbelt/bin/ck
 COPY toolbelt/lib/php /opt/civikitchen/toolbelt/lib/php
+COPY scaffold/template/extension/.docker/docker-compose.sidecars.yml /opt/civikitchen/scaffold/template/extension/.docker/docker-compose.sidecars.yml
 COPY toolbelt/playwright/Dockerfile /opt/civikitchen/toolbelt/playwright/Dockerfile
 COPY toolbelt/demo/record.mts /opt/civikitchen/toolbelt/demo/record.mts
 COPY toolbelt/demo/probe.mts /opt/civikitchen/toolbelt/demo/probe.mts

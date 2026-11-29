@@ -76,8 +76,14 @@ php "$root/tests/parity/workflow-step.php" "$workflow" e2e 'Compose override —
 exported() { sed -n "s/^$1=//p" "$work/github_env"; }
 base_url=$(exported BASE_URL)
 [[ "$base_url" =~ ^http://localhost:[0-9]+$ ]] || fail "BASE_URL: '$base_url'"
-json=$(DOCKER_HOST=unix:///nonexistent CIVIKITCHEN_IMAGE=x docker compose -f "$template" -f "$(exported CK_E2E_OVERRIDE)" config --format json) \
-  || fail "compose rejects the template plus the e2e override"
+sidecars="$root/scaffold/template/extension/.docker/docker-compose.sidecars.yml"
+json=$(DOCKER_HOST=unix:///nonexistent CIVIKITCHEN_IMAGE=x docker compose -f "$template" -f "$sidecars" -f "$(exported CK_E2E_OVERRIDE)" config --format json) \
+  || fail "compose rejects the template plus the sidecars and the e2e override"
+# maildev is the dev stack's: the job merges the sidecars file from its civikitchen checkout.
+value "$workflow" jobs e2e steps | jq -r '.[] | select(.with.path? == ".civikitchen-siblings/ci") | .with["sparse-checkout"]' \
+  | grep -qxF 'scaffold/template/extension/.docker' || fail "the e2e checkout of civikitchen leaves out the sidecars file"
+[ "$(jq -r '.services.maildev.image' <<<"$json")" = "$(value "$sidecars" services maildev image)" ] \
+  || fail "maildev in CI is not the sidecars pin: $(jq -r '.services.maildev.image' <<<"$json")"
 ports() { jq -c --arg s "$1" '[.services[$s].ports[]? | {host_ip, published, target}]' <<<"$json"; }
 [ "$(ports app)" = "[{\"host_ip\":\"127.0.0.1\",\"published\":\"${base_url##*:}\",\"target\":80}]" ] || fail "app publishes $(ports app)"
 # maildev's host port is Docker's pick, so no probe can race for it.
@@ -113,9 +119,9 @@ validate tests/e2e/a/run.sh $'.docker/two.yml\n .docker/one.yml' || fail "the va
 for bad in '../x.yml' '/etc/hosts' '.docker/missing.yml' '.docker/one.yml $(id).yml'; do
   validate tests/e2e/a/run.sh "$bad" && fail "the validation step accepted e2e_compose '$bad'"
 done
-# Repository files go over the job's own override; siblings come last, as in every stack job.
+# The dev stack's sidecars first, repository files over the job's own override; siblings come last, as in every stack job.
 [ "$(value "$workflow" jobs e2e steps 'Start CiviCRM stack' with overrides)" \
-  = $'${{ env.CK_E2E_OVERRIDE }}\n${{ steps.suites.outputs.compose }}\n${{ steps.deps.outputs.sibling_override }}' ] \
+  = $'${{ github.workspace }}/.civikitchen-siblings/ci/scaffold/template/extension/.docker/docker-compose.sidecars.yml\n${{ env.CK_E2E_OVERRIDE }}\n${{ steps.suites.outputs.compose }}\n${{ steps.deps.outputs.sibling_override }}' ] \
   || fail "e2e stack-up overrides: $(value "$workflow" jobs e2e steps 'Start CiviCRM stack' with overrides)"
 php "$root/tests/parity/workflow-step.php" "$workflow" e2e 'e2e suites' > "$work/suites.sh"
 if out=$(cd "$work/ext" && CK_E2E='tests/e2e/a/run.sh tests/e2e/b/run.sh' bash --noprofile --norc "$work/suites.sh" 2>&1); then

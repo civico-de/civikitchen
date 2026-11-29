@@ -18,6 +18,10 @@
 # Unnamed .docker/ stacks would all become one project "docker".
 name: ckmonoaddon
 
+# maildev, phpMyAdmin and the browser; civikitchen keeps their versions.
+include:
+  - docker-compose.sidecars.yml
+
 services:
   app:
     image: ${CIVIKITCHEN_IMAGE:-ghcr.io/civico-de/civikitchen:v1}
@@ -72,34 +76,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
-  maildev:
-    image: maildev/maildev:2.2.1
-    ports:
-      - "${CK_MAILDEV_PORT:-1080}:1080"
-      - "${CK_SMTP_PORT:-1025}:1025"
-
-  # phpMyAdmin, opt-in like browser: add COMPOSE_PROFILES=pma to .docker/.env
-  # (ckup keeps it), or docker compose --profile pma up -d.
-  phpmyadmin:
-    profiles: [pma]
-    image: phpmyadmin/phpmyadmin:5.2.3
-    depends_on:
-      - db
-    ports:
-      - "${CK_PMA_PORT:-8081}:80"
-    environment:
-      PMA_HOST: db
-
-  # Headless Chrome for Civi\Test\MinkBase, opt-in (--profile browser), in the
-  # app's network so MinkBase reaches it at localhost:9222.
-  browser:
-    profiles: [browser]
-    image: chromedp/headless-shell:158.0.8127.18
-    network_mode: service:app
-    # With the default 64 MB /dev/shm Chrome drops script loads
-    # (net::ERR_INSUFFICIENT_RESOURCES).
-    shm_size: 2gb
 
 volumes:
   db-data:

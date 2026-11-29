@@ -19,6 +19,7 @@ const MANAGED_FILES = [
   '.gitlab-ci.yml',
   '.github/workflows/release.yml',
   '.docker/docker-compose.ci.yml',
+  '.docker/docker-compose.sidecars.yml',
   '.docker/init.d/README.md',
   'renovate.json',
   'tests/e2e/lib.sh',

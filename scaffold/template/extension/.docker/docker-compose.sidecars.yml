@@ -1,0 +1,32 @@
+# Mail sink, phpMyAdmin and headless Chrome for the dev stack, which includes
+# this file. civikitchen manages it (ckinit --update), so every repo runs the
+# same sidecar versions; repo-specific services stay in docker-compose.yml.
+
+services:
+  maildev:
+    image: maildev/maildev:2.2.1
+    ports:
+      - "${CK_MAILDEV_PORT:-1080}:1080"
+      - "${CK_SMTP_PORT:-1025}:1025"
+
+  # Opt-in: COMPOSE_PROFILES=pma in .docker/.env (ckup keeps it), or
+  # docker compose --profile pma up -d.
+  phpmyadmin:
+    profiles: [pma]
+    image: phpmyadmin/phpmyadmin:5.2.3
+    depends_on:
+      - db
+    ports:
+      - "${CK_PMA_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+
+  # Headless Chrome for Civi\Test\MinkBase, opt-in (--profile browser), in the
+  # app's network so MinkBase reaches it at localhost:9222.
+  browser:
+    profiles: [browser]
+    image: chromedp/headless-shell:158.0.8127.18
+    network_mode: service:app
+    # With the default 64 MB /dev/shm Chrome drops script loads
+    # (net::ERR_INSUFFICIENT_RESOURCES).
+    shm_size: 2gb
