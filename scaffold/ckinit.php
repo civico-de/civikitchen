@@ -114,6 +114,7 @@ subdirectories are extensions — then ckinit manages the root files
 release caller with one build job per releasing extension plus the job that
 publishes them together) and runs the same pass for every extension directory. Files from scaffold/template/extension are copied
 recursively; __EXTKEY__ is replaced with info.xml's <file> value,
+__STACK_NAME__ with that value in lower case and with hyphens for underscores,
 __VENDOR__ with the vendor segment of the extension key, __RENOVATE_PRESET__
 with the renovate_preset policy key (default config:recommended), __DB_IMAGE__
 with the database policy key (default mariadb:11.4) and __LICENSE__ with
@@ -221,6 +222,8 @@ if ($extensionFile === '' || preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/', $extensionF
   exit(2);
 }
 $scenarioName = strtolower((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $extensionFile));
+// Compose project and host name: an underscore is no valid host character.
+$stackName = strtolower(str_replace('_', '-', $extensionFile));
 if (preg_match('/^[a-z]/', $scenarioName) !== 1) $scenarioName = 'extension-' . $scenarioName;
 
 // composer.json declares the licence info.xml does (ckconform license-coherence);
@@ -336,8 +339,8 @@ foreach ($iterator as $item) {
     continue;
   }
   $rendered = str_replace(
-      ['__EXTKEY__', '__EXTENSION_KEY__', '__SCENARIO_NAME__', '__VENDOR__', '__RENOVATE_PRESET__', '__DB_IMAGE__', '"__LICENSE__"'],
-      [$extensionFile, trim((string) $xml['key']), $scenarioName, $vendor, $renovatePreset, $databaseImage, $composerLicense],
+      ['__EXTKEY__', '__STACK_NAME__', '__EXTENSION_KEY__', '__SCENARIO_NAME__', '__VENDOR__', '__RENOVATE_PRESET__', '__DB_IMAGE__', '"__LICENSE__"'],
+      [$extensionFile, $stackName, trim((string) $xml['key']), $scenarioName, $vendor, $renovatePreset, $databaseImage, $composerLicense],
       $content,
     );
   if ($belowRoot && in_array($relative, COMPOSE_FILES, TRUE)) {

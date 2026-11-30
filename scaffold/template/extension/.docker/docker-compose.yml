@@ -16,7 +16,7 @@
 #   /path/to/civikitchen/scaffold/ckx ck ci
 
 # Unnamed .docker/ stacks would all become one project "docker".
-name: __EXTKEY__
+name: __STACK_NAME__
 
 # maildev, phpMyAdmin and the browser; civikitchen keeps their versions.
 include:

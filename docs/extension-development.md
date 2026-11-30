@@ -68,7 +68,10 @@ extensions but does not run the init hooks a second time. With `-v` the volume
 goes too, and the next start is a fresh install.
 
 The stack publishes no host port. It is reached by names built from the
-compose project name, the `name:` of the compose file:
+compose project name, the `name:` of the compose file. ckinit seeds it as
+info.xml's `<file>` with hyphens for underscores, because CiviCRM rejects an
+underscore in a host name. The dev stack of an extension `x_ci` is then named
+like the CI stack of `x`; on such a machine, give the CI file its own `-p`:
 
 | Service | Address |
 |---|---|

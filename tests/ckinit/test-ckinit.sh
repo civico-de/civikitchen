@@ -29,6 +29,8 @@ make_extension "$work/clean"
 grep -q 'acme/example_ext' "$work/clean/composer.json"
 # composer.json declares info.xml's licence, `proprietary` in composer's spelling.
 grep -q '"license": "AGPL-3.0",' "$work/clean/composer.json"
+# The stack name becomes a host name, where an underscore fails CiviCRM's URL rule.
+grep -qx 'name: example-ext' "$work/clean/.docker/docker-compose.yml"
 mkdir -p "$work/closed"
 printf '%s\n' '<extension key="org.acme.closed" type="module"><file>closed</file><license>Proprietary</license></extension>' > "$work/closed/info.xml"
 "$root/scaffold/ckinit.php" "$work/closed" >/dev/null
