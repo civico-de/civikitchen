@@ -14,6 +14,9 @@ parameters:
 	# Scan the extension's classes, so runtime-loaded APIv4 façades stay known.
 	scanDirectories:
 		- .
+	# cv() and the other test helpers come from the image's PHPUnit bootstrap.
+	scanFiles:
+		- /opt/civikitchen/toolbelt/phpunit/bootstrap.php
 	# PHPUnit comes from core's dev dependencies; a packaged install may need:
 	#	scanDirectories:
 	#		- /var/www/html/core/vendor/phpunit/phpunit/src

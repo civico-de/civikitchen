@@ -1852,6 +1852,9 @@ else
         if [ "${CIVICRM_UF:-}" = "Standalone" ]; then
             mkdir -p "${TPL_EXT}/Civi" "${TPL_EXT}/CRM"
             printf '<?php\n' > "${TPL_EXT}/example_ext.civix.php"
+            # A test calling the bootstrap's cv() helper, which the tests config must know.
+            printf '<?php\n\ndeclare(strict_types = 1);\n\nfunction example_ext_cv_probe(): void {\n  cv('"'"'ev "return 1;"'"'"');\n}\n' \
+                > "${TPL_EXT}/tests/phpunit/CvProbe.php"
             if TPL_STAN="$(cd "${TPL_EXT}" && phpstan analyse -c phpstan-tests.neon.dist --no-progress 2>&1)"; then
                 ok "stamped template passes phpstan on the tests config"
             else
