@@ -125,6 +125,33 @@ final class RetiredTemplateCopyCheckTest extends CheckTestCase
         );
     }
 
+    public function testAPhpstanExcludeNamingThePhpunitCopiesIsNamed(): void
+    {
+        $context = $this->repo([
+            'phpunit.xml.dist' => self::template('phpunit.xml.dist'),
+            'phpstan-tests.neon.dist' => "parameters:\n\texcludePaths:\n\t\tanalyse!:\n"
+                . "\t\t\t# tests/phpunit/bootstrap.php\n\t\t\t- tests/phpunit/bootstrap.php\n\t\t\t- 'tests/phpunit/ckHeadless.php'\n",
+        ], git: true);
+        self::assertSame([
+            'phpstan-tests.neon.dist:5: names tests/phpunit/bootstrap.php, the retired template copy — drop the entry;'
+            . ' phpstan rejects a path that does not exist',
+            'phpstan-tests.neon.dist:6: names tests/phpunit/ckHeadless.php, the retired template copy — drop the entry;'
+            . ' phpstan rejects a path that does not exist',
+        ], $this->run_(new RetiredTemplateCopyCheck(), $context)->messages('FAIL'));
+    }
+
+    /** phpstan accepts an exclude marked optional with ` (?)` after its file is gone. */
+    public function testAnOptionalPhpstanExcludeIsNoReference(): void
+    {
+        foreach (["- tests/phpunit/bootstrap.php (?)", "- 'tests/phpunit/bootstrap.php (?)'"] as $entry) {
+            $context = $this->repo([
+                'phpunit.xml.dist' => self::template('phpunit.xml.dist'),
+                'phpstan-tests.neon.dist' => "parameters:\n\texcludePaths:\n\t\tanalyse!:\n\t\t\t{$entry}\n",
+            ], git: true);
+            self::assertSame([], $this->run_(new RetiredTemplateCopyCheck(), $context)->messages('FAIL'), $entry);
+        }
+    }
+
     public function testAConfigNamingADeletedCopyFails(): void
     {
         $context = $this->repo(['phpunit.xml.dist' => str_replace('"tests/', '"./tests/', self::OLD_PHPUNIT)], git: true);

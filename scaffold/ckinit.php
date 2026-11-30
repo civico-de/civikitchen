@@ -1216,8 +1216,11 @@ function retiredCopies(string $target, string $mode): array {
         && !(in_array($r[0], $copies, TRUE) && !isset($kept[$r[0]])));
       $own = array_filter($names, static fn (array $r): bool => !in_array($r[0], $copies, TRUE));
       if ($own !== []) {
+        $neonOnly = $relative !== \CiviKitchen\Ckconform\ImageBootstraps::PHPSTAN_COPY
+          && array_filter($own, static fn (array $r): bool => preg_match('/\.neon(\.dist)?$/', $r[0]) !== 1) === [];
         $kept[$relative] = 'still named by ' . implode(', ', array_map(static fn (array $r): string => "{$r[0]}:{$r[1]}", $own))
-          . ' — point that at ' . \CiviKitchen\Ckconform\ImageBootstraps::RETIRED[$relative][0] . ', then --update deletes the copy';
+          . ($neonOnly ? ' — drop that entry' : ' — point that at ' . \CiviKitchen\Ckconform\ImageBootstraps::RETIRED[$relative][0])
+          . ', then --update deletes the copy';
       }
       elseif ($names !== []) {
         $kept[$relative] = 'loaded by the copy ' . implode(', ', array_unique(array_column($names, 0))) . ', and goes with it';

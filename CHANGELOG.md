@@ -25,6 +25,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
   beside `ext_repo_url`; the community messages and the getting-started and
   blog dashlets called alert.civicrm.org and civicrm.org on admin pages.
   Existing stacks pick it up after `docker compose down -v`.
+- **`ckinit --update` keeps a bootstrap copy a phpstan config still excludes.**
+  It deleted `tests/phpunit/bootstrap.php` while `phpstan-tests.neon.dist` listed
+  it under `excludePaths`, and phpstan then refused the config. ckconform's
+  `retired-template-copy` check names such an entry, and `--update` keeps the
+  copy until it is dropped; an entry marked optional with ` (?)` does not hold it.
 
 ## [1.75.0] - 2026-11-29
 

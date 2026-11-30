@@ -174,10 +174,13 @@ final class ImageBootstraps
                 if ($bootstrap !== null && !str_starts_with($bootstrap, '/')) {
                     $loaders[] = $bootstrap;
                 }
-            } elseif (preg_match('/\.neon(\.dist)?$/', $file) === 1 && !in_array(self::PHPSTAN_COPY, $owned, true)) {
+            } elseif (preg_match('/\.neon(\.dist)?$/', $file) === 1) {
+                // excludePaths names the phpunit copies too, and phpstan rejects an entry for a deleted file.
                 foreach (self::neonTree($file, $content, $read) as $neonFile => $neon) {
-                    foreach (self::phpstanReferences($neon, dirname($neonFile)) as $line) {
-                        $references[] = [$neonFile, $line, self::PHPSTAN_COPY];
+                    foreach (array_diff(array_keys(self::RETIRED), $owned) as $path) {
+                        foreach (self::phpstanReferences($neon, dirname($neonFile), $path) as $line) {
+                            $references[] = [$neonFile, $line, $path];
+                        }
                     }
                 }
             }
@@ -216,19 +219,21 @@ final class ImageBootstraps
     }
 
     /**
-     * Lines of a NEON config in $dir naming the root phpstanBootstrap.php, as a
-     * list item or value; comments are skipped.
+     * Lines of a NEON config in $dir naming the retired $path, as a list item or
+     * value; comments are skipped.
      *
      * @return list<int>
      */
-    public static function phpstanReferences(string $neon, string $dir = '.'): array
+    public static function phpstanReferences(string $neon, string $dir = '.', string $path = self::PHPSTAN_COPY): array
     {
+        $name = preg_quote(basename($path), '#');
         $lines = [];
         foreach (explode("\n", $neon) as $index => $line) {
             $code = (string) preg_replace('/(^|\s)#.*$/', '', $line);
-            preg_match_all('#(?<![^\s\'"\[,:])[^\s\'"\[\],:]*phpstanBootstrap\.php(?![^\s\'",\]])#', $code, $matches);
-            foreach ($matches[0] as $path) {
-                if (self::resolve($dir, $path) === self::PHPSTAN_COPY) {
+            // A ` (?)` suffix marks an optional path, which phpstan accepts after the file is gone.
+            preg_match_all('#(?<![^\s\'"\[,:])[^\s\'"\[\],:]*' . $name . '(?![^\s\'",\]])(?![\'"]?\s*\(\?\))#', $code, $matches);
+            foreach ($matches[0] as $named) {
+                if (self::resolve($dir, $named) === $path) {
                     $lines[] = $index + 1;
                     break;
                 }

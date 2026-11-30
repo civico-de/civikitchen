@@ -1158,8 +1158,15 @@ grep -q 'removed   phpstanBootstrap.php' <<<"$out"
 [ ! -e "$work/retired/phpstanBootstrap.php" ] || { echo "--update kept an unnamed copy" >&2; exit 1; }
 [ -f "$work/retired/tests/phpunit/bootstrap.php" ] && [ -f "$work/retired/tests/phpunit/ckHeadless.php" ] \
   || { echo "--update deleted a copy phpunit.xml.dist still loads" >&2; exit 1; }
-# Once the config points at the image, both copies go in one run.
+# A phpstan exclude naming a copy keeps it: phpstan rejects an excludePaths entry for a deleted file.
 rewrite_with_sed 's#bootstrap="tests/phpunit/bootstrap.php"#bootstrap="/opt/civikitchen/toolbelt/phpunit/bootstrap.php"#' "$work/retired/phpunit.xml.dist"
+printf 'parameters:\n\texcludePaths:\n\t\tanalyse!:\n\t\t\t- tests/phpunit/bootstrap.php\n' > "$work/retired/phpstan-tests.neon.dist"
+out=$("$root/scaffold/ckinit.php" --update "$work/retired")
+grep -q 'retired   tests/phpunit/bootstrap.php (still named by phpstan-tests.neon.dist:4 — drop that entry, then --update deletes the copy)' <<<"$out" \
+  || { echo "--update deleted a copy a phpstan exclude names: $out" >&2; exit 1; }
+[ -f "$work/retired/tests/phpunit/bootstrap.php" ] || { echo "--update deleted a copy a phpstan exclude names" >&2; exit 1; }
+/bin/rm "$work/retired/phpstan-tests.neon.dist"
+# Once the config points at the image and nothing else names them, both copies go in one run.
 out=$("$root/scaffold/ckinit.php" --update "$work/retired")
 grep -q 'removed   tests/phpunit/bootstrap.php' <<<"$out"
 grep -q 'removed   tests/phpunit/ckHeadless.php' <<<"$out"

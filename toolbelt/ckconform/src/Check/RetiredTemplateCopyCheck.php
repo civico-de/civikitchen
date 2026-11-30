@@ -38,14 +38,17 @@ final class RetiredTemplateCopyCheck implements Check
         foreach ($references as [$file, $line, $path]) {
             // A copy naming another copy goes with it.
             if (!in_array($file, $copies, true)) {
-                $reporter->failAt($file, $line, sprintf('%s:%d: %s', $file, $line, $this->advice($path)));
+                $reporter->failAt($file, $line, sprintf('%s:%d: %s', $file, $line, $this->advice($file, $path)));
             }
         }
     }
 
-    private function advice(string $path): string
+    private function advice(string $file, string $path): string
     {
         $image = ImageBootstraps::RETIRED[$path][0];
+        if ($path !== ImageBootstraps::PHPSTAN_COPY && preg_match('/\.neon(\.dist)?$/', $file) === 1) {
+            return "names {$path}, the retired template copy — drop the entry; phpstan rejects a path that does not exist";
+        }
 
         return match ($path) {
             ImageBootstraps::PHPSTAN_COPY => "names {$path}, the retired template copy — list {$image} under bootstrapFiles"
