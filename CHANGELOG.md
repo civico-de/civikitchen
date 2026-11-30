@@ -20,6 +20,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
   check even with `--skip-version-check`; only together with
   `--disable-telemetry` does it stay offline. Behind an egress allowlist the
   call was a denied request on every scan.
+- **The dashboard no longer fetches from civicrm.org.** Provisioning sets
+  `communityMessagesUrl`, `gettingStartedUrl` and `blogUrl` to boolean false
+  beside `ext_repo_url`; the community messages and the getting-started and
+  blog dashlets called alert.civicrm.org and civicrm.org on admin pages.
+  Existing stacks pick it up after `docker compose down -v`.
 
 ## [1.75.0] - 2026-11-29
 

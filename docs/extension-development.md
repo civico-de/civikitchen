@@ -681,8 +681,9 @@ extension sends it.
 - `DB Error: already exists` on install: an earlier attempt failed after
   creating some tables, typically `Class "…" not found` on a schema without
   its DAO stub. A retry on the same database hits the tables that exist.
-- The status check calls civicrm.org: the stack was provisioned by an image
-  that did not turn the checks off. Recreate it with `docker compose down -v`. If you set
+- The status check or the dashboard calls civicrm.org: the stack was provisioned
+  by an image that did not turn the checks off; civikitchen sets `ext_repo_url`,
+  `communityMessagesUrl`, `gettingStartedUrl` and `blogUrl` to boolean false. Recreate it with `docker compose down -v`. If you set
   ext_repo_url yourself, set it to boolean false in `civicrm.settings.php` as
   `$civicrm_setting['Extension Preferences']['ext_repo_url'] ??= FALSE;`, which
   leaves `cv ext:download` its own feed; an empty string still checks.

@@ -63,6 +63,10 @@ offline=$(docker exec -u buildkit -w /home/buildkit/buildkit/build/site/web "${A
     | tr -d '[:space:]' || true)
 check "version_check job inactive, ext_repo_url false (got ${offline:-none})" \
     "echo '${offline}' | grep -q '\"is_active\":false' && echo '${offline}' | grep -q '\"value\":false'"
+feeds=$(docker exec -u buildkit -w /home/buildkit/buildkit/build/site/web "${APP}" \
+    bash -lc 'export PATH=/home/buildkit/buildkit/bin:$PATH; for k in communityMessagesUrl gettingStartedUrl blogUrl; do cv vget $k --out=json-strict 2>/dev/null; done' \
+    | tr -d '[:space:]' || true)
+check "dashboard feeds off (got ${feeds:-none})" "[ \"\$(echo '${feeds}' | grep -o '\"value\":false' | wc -l)\" -eq 3 ]"
 
 # 2c) A *.sh init hook runs as buildkit; the tool it installs into
 # ~/.local/bin is on PATH for later hooks and for docker exec.

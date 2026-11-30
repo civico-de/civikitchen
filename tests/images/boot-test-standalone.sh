@@ -188,6 +188,10 @@ vc=$(cv api4 Job.get +w api_action=version_check +s is_active --out=json-strict 
 check "version_check job inactive (got ${vc:-absent})" "echo '${vc}' | grep -q '\"is_active\":false'"
 repo=$(cv vget ext_repo_url --out=json-strict | tr -d '[:space:]' || true)
 check "ext_repo_url is boolean false (got ${repo:-absent})" "echo '${repo}' | grep -q '\"value\":false'"
+for key in communityMessagesUrl gettingStartedUrl blogUrl; do
+    val=$(cv vget "${key}" --out=json-strict | tr -d '[:space:]' || true)
+    check "${key} is boolean false (got ${val:-absent})" "echo '${val}' | grep -q '\"value\":false'"
+done
 
 # 8) The managed headless bootstrap, twice against the SAME scratch database.
 # Signing the environment drops the core foreign keys, and a warm apply()

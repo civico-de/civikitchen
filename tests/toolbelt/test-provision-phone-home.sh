@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# First boot disables version_check and sets ext_repo_url to boolean false
+# First boot disables version_check and sets ext_repo_url and the dashboard
+# feeds (community messages, getting started, blog) to boolean false
 # (a string "false" or "" leaves the feed on). Fake cv records args.
 set -euo pipefail
 
@@ -47,7 +48,19 @@ feed='https://civicrm.org/extdir/ver=6.20|status=stable|ready=ready'
 [[ "$(effective_feed "$feed")" == "'$feed'" ]] \
     || fail "cv's own feed must survive civicrm.settings.php, got $(effective_feed "$feed")"
 ck_no_phone_home >/dev/null
-[[ "$(grep -c "ext_repo_url" "$CK_SETTINGS_FILE")" == 1 ]] || fail "a second run appends again: $(cat "$CK_SETTINGS_FILE")"
+# Preferences as core resolves them from civicrm.settings.php.
+feeds_off() { # feeds_off <file> <load>: load is "eval" (settings file) or "require" (settings.d)
+    php -r '$civicrm_setting = [];
+        if ($argv[2] === "eval") { eval(str_replace(["<?php", "require_once"], ["", "//"], file_get_contents($argv[1]))); }
+        else { function load($f) { require $f; } $GLOBALS["civicrm_setting"] = []; load($argv[1]); $civicrm_setting = $GLOBALS["civicrm_setting"]; }
+        $p = $civicrm_setting["CiviCRM Preferences"] ?? [];
+        foreach (["communityMessagesUrl", "gettingStartedUrl", "blogUrl"] as $k) { if (($p[$k] ?? NULL) !== FALSE) { echo $k, "\n"; } }' "$1" "$2"
+}
+[[ -z "$(feeds_off "$CK_SETTINGS_FILE" eval)" ]] \
+    || fail "dashboard feeds not boolean false: $(feeds_off "$CK_SETTINGS_FILE" eval)"
+before=$(cat "$CK_SETTINGS_FILE")
+ck_no_phone_home >/dev/null
+[[ "$(cat "$CK_SETTINGS_FILE")" == "$before" ]] || fail "a second run appends again: $(cat "$CK_SETTINGS_FILE")"
 [[ -f "$CK_PROVISIONED_MARKER" ]] || fail "provisioning did not complete"
 
 # Buildkit: civibuild loads app/civicrm.settings.d/*.php, sorted by name, from
@@ -63,6 +76,8 @@ grep -q 'setting:set' "$CV_LOG" && fail "buildkit must not set the feed through 
     || fail "the settings.d file must set the global ext_repo_url to boolean false: $(cat "$CK_SETTINGS_FILE")"
 [[ "$(effective_feed "$feed")" == "'$feed'" ]] \
     || fail "cv's own feed must survive the settings.d file, got $(effective_feed "$feed")"
+[[ -z "$(feeds_off "$CK_SETTINGS_FILE" require)" ]] \
+    || fail "settings.d: dashboard feeds not boolean false: $(feeds_off "$CK_SETTINGS_FILE" require)"
 
 CK_SETTINGS_D="" CK_SETTINGS_FILE="$work/missing.php"
 if ck_no_phone_home 2>"$work/err"; then fail "no settings file and no settings.d must fail"; fi

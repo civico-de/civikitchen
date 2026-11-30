@@ -652,25 +652,34 @@ ck_post_install_config() {
     touch "${CK_CONFIGURED_MARKER}"
 }
 
-# Keep core's status check from calling civicrm.org: without egress it stalls the
-# first admin page by 60 s. Only a boolean FALSE disables the extension feed; newer
-# cores take it from settings files only. `cv ext:*` sets its feed under the same
-# key before the file runs, so `??=` leaves it in place.
+# Keep core from calling civicrm.org: the status check stalls the first admin page
+# by 60 s without egress, and the dashboard's community messages, getting-started and
+# blog dashlets fetch alert.civicrm.org and civicrm.org. Only a boolean FALSE turns
+# each off; newer cores take the extension feed from settings files only. `cv ext:*`
+# sets its feed under the same key before the file runs, so `??=` leaves it in place.
+CK_NO_PHONE_HOME_SETTINGS=(
+    "\$civicrm_setting['Extension Preferences']['ext_repo_url'] ??= FALSE;"
+    "\$civicrm_setting['CiviCRM Preferences']['communityMessagesUrl'] ??= FALSE;"
+    "\$civicrm_setting['CiviCRM Preferences']['gettingStartedUrl'] ??= FALSE;"
+    "\$civicrm_setting['CiviCRM Preferences']['blogUrl'] ??= FALSE;"
+)
 ck_no_phone_home() {
-    local line="\$civicrm_setting['Extension Preferences']['ext_repo_url'] ??= FALSE;"
+    local line
     ck_as_web cv api4 Job.update +w api_action=version_check +v is_active=0 >/dev/null
     if [[ -n "${CK_SETTINGS_D}" ]]; then
         # civibuild requires these files inside a function, hence the global.
-        printf '<?php\nglobal $civicrm_setting;\n%s\n' "${line}" \
+        { printf '<?php\nglobal $civicrm_setting;\n'; printf '%s\n' "${CK_NO_PHONE_HOME_SETTINGS[@]}"; } \
             | ck_as_web tee "${CK_SETTINGS_D}/150-civikitchen-no-phone-home.php" >/dev/null
     elif [[ -f "${CK_SETTINGS_FILE}" ]]; then
-        grep -qxF "${line}" "${CK_SETTINGS_FILE}" \
-            || printf '\n%s\n' "${line}" | ck_as_web tee -a "${CK_SETTINGS_FILE}" >/dev/null
+        for line in "${CK_NO_PHONE_HOME_SETTINGS[@]}"; do
+            grep -qxF "${line}" "${CK_SETTINGS_FILE}" \
+                || printf '\n%s\n' "${line}" | ck_as_web tee -a "${CK_SETTINGS_FILE}" >/dev/null
+        done
     else
         echo "[civikitchen] ERROR: no ${CK_SETTINGS_FILE} and no CK_SETTINGS_D to turn the extension feed off in" >&2
         return 1
     fi
-    echo "[civikitchen] civicrm.org calls off (version_check job inactive, ext_repo_url=false)."
+    echo "[civikitchen] civicrm.org calls off (version_check job inactive; ext_repo_url, communityMessagesUrl, gettingStartedUrl, blogUrl false)."
 }
 
 # Post-install provisioning, once; the marker is written only on success. Profile
