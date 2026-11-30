@@ -548,6 +548,7 @@ jobs:
             --exit-code 1 \
             --no-progress \
             --skip-version-check \
+            --disable-telemetry \
             --skip-dirs .git \
             --skip-dirs .civikitchen-ci \
             --skip-dirs .civikitchen-siblings \

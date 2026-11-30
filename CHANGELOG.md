@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- **Trivy scans no longer call `check.trivy.dev`.** Trivy 0.72 runs its update
+  check even with `--skip-version-check`; only together with
+  `--disable-telemetry` does it stay offline. Behind an egress allowlist the
+  call was a denied request on every scan.
+
 ## [1.75.0] - 2026-11-29
 
 ### Added

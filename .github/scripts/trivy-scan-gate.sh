@@ -12,4 +12,6 @@ set -euo pipefail
   --ignorefile trivyignore.yaml \
   --exit-code 1 \
   --no-progress \
+  --skip-version-check \
+  --disable-telemetry \
   "$IMAGE_REF"

@@ -12,6 +12,8 @@ report="$RUNNER_TEMP/trivy-report.txt"
   --skip-db-update \
   --skip-java-db-update \
   --no-progress \
+  --skip-version-check \
+  --disable-telemetry \
   --quiet \
   --output "$report" \
   "$IMAGE_REF"
