@@ -17,6 +17,11 @@ FROM php:${PHP_VERSION}-apache-bookworm AS base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+# The archive indexes key the apt layer's cache: a Debian security or point
+# release rebuilds it on the next build, not only on the uncached nightly one.
+ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /tmp/apt-index-security
+ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
+
 # OS packages, Node 24 and the PHP extensions; pcov is loaded but disabled
 # (ckcoverage enables it), xdebug is enabled by the entrypoint on XDEBUG_MODE.
 # -dev headers are purged in the same layer, keeping the libraries the .so link.

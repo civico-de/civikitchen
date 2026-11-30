@@ -7,6 +7,11 @@ FROM php:${PHP_VERSION}-apache-bookworm
 ARG CIVIPROXY_VERSION=1.0.1
 ARG CIVIPROXY_SHA256=99dacdba1814dd8aadff896f12b717a60cd8f36a951d0530a795f7adcf09abcc
 
+# The archive indexes key the apt layer's cache: a Debian security or point
+# release rebuilds it on the next build, not only on the uncached nightly one.
+ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /tmp/apt-index-security
+ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
+
 # The bundled target.pem pins a stale CA bundle, and local targets are plain http.
 # mod_rewrite serves the bundled .htaccess route /civicrm/ajax/api4/<entity>/<action>.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \

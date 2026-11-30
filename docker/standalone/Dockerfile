@@ -70,6 +70,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends patch \
 
 FROM php:${PHP_VERSION}-apache-bookworm
 
+# The archive indexes key the apt layer's cache: a Debian security or point
+# release rebuilds it on the next build, not only on the uncached nightly one.
+ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /tmp/apt-index-security
+ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
+
 # OS packages, Node 24, and the locales core's CRM_Core_I18n_LocaleTest needs.
 # pcov is loaded but disabled (enabled it costs ~30 % PHP CPU; ckcoverage turns
 # it on); xdebug is enabled by the entrypoint on XDEBUG_MODE. -dev headers are

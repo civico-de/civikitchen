@@ -80,6 +80,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Fixed
 
+- **Image builds pick up Debian security fixes between nightly runs.** A push
+  build reused the cached apt layer, so a fix published after the last nightly
+  build stayed out of the image and the scan failed on a fixed CVE. The
+  bookworm images now key that layer on the Debian archive indexes.
 - **`ck ab` from the `civikitchen-cli` image** compares JUnit reports again.
   The image lacked PHP's SimpleXML extension, so a run that wrote
   `/tmp/ck-ab.xml` ended in `Call to undefined function simplexml_load_file()`
