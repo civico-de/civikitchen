@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.75.1] - 2026-11-30
+
 ### Fixed
 
 - **Trivy scans no longer call `check.trivy.dev`.** Trivy 0.72 runs its update
@@ -3268,7 +3270,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.75.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.75.1...HEAD
+[1.75.1]: https://github.com/civico-de/civikitchen/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/civico-de/civikitchen/compare/v1.74.1...v1.75.0
 [1.74.1]: https://github.com/civico-de/civikitchen/compare/v1.74.0...v1.74.1
 [1.74.0]: https://github.com/civico-de/civikitchen/compare/v1.73.1...v1.74.0
