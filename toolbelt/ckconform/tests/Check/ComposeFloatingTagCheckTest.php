@@ -120,6 +120,23 @@ final class ComposeFloatingTagCheckTest extends CheckTestCase
         $this->assertOk($this->run_(new ComposeFloatingTagCheck(), $context), 'every compose image is pinned');
     }
 
+    /** Compose's own tags (`!reset`) leave the build exemption standing. */
+    public function testALocalBuildTagIsNoPullBesideAComposeTag(): void
+    {
+        $context = $this->repo([
+            '.docker/compose.yml' => "name: myext\nservices:\n  app:\n    build: .\n    image: myext-app\n    labels: !reset []\n",
+        ], git: true);
+        $this->assertOk($this->run_(new ComposeFloatingTagCheck(), $context), 'every compose image is pinned');
+    }
+
+    public function testAResetBuildIsAPull(): void
+    {
+        $context = $this->repo([
+            '.docker/compose.yml' => "name: myext\nservices:\n  app:\n    build: !reset null\n    image: mariadb\n",
+        ], git: true);
+        $this->assertFails($this->run_(new ComposeFloatingTagCheck(), $context), '.docker/compose.yml:5 mariadb');
+    }
+
     public function testABuildInOneServiceDoesNotExemptAnotherServicesPull(): void
     {
         $context = $this->repo([

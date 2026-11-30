@@ -8,6 +8,7 @@ use CiviKitchen\Ckconform\Check;
 use CiviKitchen\Ckconform\Context;
 use CiviKitchen\Ckconform\Policy;
 use CiviKitchen\Ckconform\Reporter;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * Floating or missing image tags in the compose stacks CI boots; a FAIL, since
@@ -57,10 +58,12 @@ final class ComposeFloatingTagCheck implements Check
      */
     private function builtImages(string $contents): array
     {
-        $services = Policy::parseYaml($contents)['services'] ?? null;
+        $services = Policy::parseYaml($contents, customTags: true)['services'] ?? null;
         $built = [];
         foreach (is_array($services) ? $services : [] as $service) {
-            if (is_array($service) && isset($service['build']) && is_string($service['image'] ?? null)) {
+            // `build: !reset` drops the build, and compose pulls the image.
+            $build = is_array($service) ? ($service['build'] ?? null) : null;
+            if ($build !== null && !($build instanceof TaggedValue && $build->getTag() === 'reset') && is_string($service['image'] ?? null)) {
                 $built[] = $service['image'];
             }
         }

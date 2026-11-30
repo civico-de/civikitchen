@@ -757,7 +757,7 @@ final class Context
     {
         $files = [];
         foreach ($this->trackedFiles() as $file) {
-            if (preg_match('/^(docker-)?compose.*\.ya?ml$/', basename($file)) === 1) {
+            if (preg_match(Compose::FILE_PATTERN, basename($file)) === 1) {
                 $files[] = $file;
             }
         }

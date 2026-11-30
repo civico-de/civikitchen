@@ -96,6 +96,34 @@ final class ComposeProjectNameCheckTest extends CheckTestCase
         }
     }
 
+    /** A named stack whose service extends one from the file runs it in its own project. */
+    public function testAFileExtendedByANamedFileIsNamed(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "name: myext\nservices:\n  app:\n    image: x:1\n",
+            '.docker/docker-compose.e2e.yml' => "name: myext-e2e\nservices:\n  sink:\n"
+                . "    extends: {file: docker-compose.sidecars.yml, service: maildev}\n    labels: !reset []\n",
+            '.docker/docker-compose.sidecars.yml' => "services:\n  maildev:\n    image: maildev/maildev:2.2.1\n",
+        ], git: true);
+        $this->assertSilent($this->run_(new ComposeProjectNameCheck(), $context));
+    }
+
+    /** A sidecars file no stack pulls in gets the fix that fits a managed file, not a name. */
+    public function testAnUnusedSidecarsFileNamesTheInclude(): void
+    {
+        $context = $this->repo([
+            '.docker/docker-compose.yml' => "name: myext\nservices:\n  app:\n    image: x:1\n",
+            '.docker/docker-compose.sidecars.yml' => "services:\n  maildev:\n    image: maildev/maildev:2.2.1\n",
+        ], git: true);
+        $this->assertFails(
+            $this->run_(new ComposeProjectNameCheck(), $context),
+            'compose file without an explicit project name: .docker/docker-compose.sidecars.yml — compose falls back to the'
+            . ' directory name, so every stack kept in .docker/ shares one project; the managed sidecars file takes no name:'
+            . ' include it from the dev stack (`include: - docker-compose.sidecars.yml`), or delete it beside a'
+            . ' custom dev stack',
+        );
+    }
+
     public function testAFileIncludedByAnUnnamedFileIsNotNamed(): void
     {
         $context = $this->repo([

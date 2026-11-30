@@ -226,6 +226,51 @@ if [ -e "$work/drift/phpunit.xml.dist" ]; then
   exit 1
 fi
 
+# A custom dev stack does without the sidecars unless it includes them: --update
+# creates no sidecars file nothing would load.
+/bin/rm "$work/drift/civikitchen.yaml"
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+php -r '
+  require $argv[1]; $f=$argv[2]; $d=ck_scenario_parse_yaml($f);
+  $d["policy"]["template_custom"]=["paths"=>[".docker/docker-compose.yml"],"reason"=>"dev stack lives elsewhere"];
+  file_put_contents($f, ck_scenario_dump_yaml($d));
+' "$root/packages/civikitchen-scenario-schema/scenario.php" "$work/drift/civikitchen.yaml"
+/bin/rm "$work/drift/.docker/docker-compose.yml" "$work/drift/.docker/docker-compose.sidecars.yml"
+out=$("$root/scaffold/ckinit.php" --check "$work/drift")
+grep -q 'custom    .docker/docker-compose.sidecars.yml (the dev stack .docker/docker-compose.yml is custom)' <<<"$out" \
+  || { echo "--check wants sidecars for a custom dev stack: $out" >&2; exit 1; }
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+if [ -e "$work/drift/.docker/docker-compose.sidecars.yml" ]; then
+  echo "--update created sidecars no dev stack loads" >&2
+  exit 1
+fi
+# A custom dev stack that includes them gets them back.
+printf 'name: drift\ninclude:\n  - ./docker-compose.sidecars.yml\n' > "$work/drift/.docker/docker-compose.yml"
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+[ -f "$work/drift/.docker/docker-compose.sidecars.yml" ] \
+  || { echo "--update left out the sidecars a custom dev stack includes" >&2; exit 1; }
+/bin/rm "$work/drift/.docker/docker-compose.yml" "$work/drift/.docker/docker-compose.sidecars.yml"
+# ... and so does another stack that extends them.
+printf 'name: drift-e2e\nservices:\n  sink:\n    extends: {file: docker-compose.sidecars.yml, service: maildev}\n' > "$work/drift/.docker/docker-compose.e2e.yml"
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+[ -f "$work/drift/.docker/docker-compose.sidecars.yml" ] \
+  || { echo "--update left out the sidecars another stack extends" >&2; exit 1; }
+/bin/rm "$work/drift/.docker/docker-compose.e2e.yml" "$work/drift/.docker/docker-compose.sidecars.yml"
+# ... and so does a stack at the repository root.
+printf 'name: drift-root\ninclude:\n  - .docker/docker-compose.sidecars.yml\n' > "$work/drift/compose.yaml"
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+[ -f "$work/drift/.docker/docker-compose.sidecars.yml" ] \
+  || { echo "--update left out the sidecars a root stack includes" >&2; exit 1; }
+/bin/rm "$work/drift/compose.yaml"
+# A custom dev stack that keeps them gets them refreshed.
+cp "$root/scaffold/template/extension/.docker/docker-compose.sidecars.yml" "$work/drift/.docker/"
+printf '%s\n' '# local edit' >> "$work/drift/.docker/docker-compose.sidecars.yml"
+"$root/scaffold/ckinit.php" --update "$work/drift" >/dev/null
+if grep -q '# local edit' "$work/drift/.docker/docker-compose.sidecars.yml"; then
+  echo "--update left drift in sidecars a custom dev stack keeps" >&2
+  exit 1
+fi
+
 # The executable bit is part of the managed contract (the one mode bit git
 # tracks); content-identical but chmod +x must read as drift.
 /bin/rm "$work/drift/civikitchen.yaml"

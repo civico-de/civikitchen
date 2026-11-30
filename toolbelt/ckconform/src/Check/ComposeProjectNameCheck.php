@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CiviKitchen\Ckconform\Check;
 
 use CiviKitchen\Ckconform\Check;
+use CiviKitchen\Ckconform\Compose;
 use CiviKitchen\Ckconform\Context;
 use CiviKitchen\Ckconform\Policy;
 use CiviKitchen\Ckconform\Reporter;
@@ -31,7 +32,7 @@ final class ComposeProjectNameCheck implements Check
             $named[$file] = preg_match('/^name:[ \t]*\S/m', $context->read($file) ?? '') === 1;
         }
 
-        $included = $this->includedByNamed($context, $named);
+        $included = $this->pulledInByNamed($context, $named);
         $unnamed = [];
         foreach ($context->composeFiles() as $file) {
             // A root-level file derives the repo's own, unique directory name.
@@ -50,35 +51,30 @@ final class ComposeProjectNameCheck implements Check
         }
 
         sort($unnamed);
+        $sidecars = array_filter($unnamed, static fn (string $file): bool => basename($file) === 'docker-compose.sidecars.yml');
         $reporter->fail(
             'compose file without an explicit project name: ' . implode(', ', $unnamed)
             . ' — compose falls back to the directory name, so every stack kept in .docker/'
             . ' shares one project'
+            . ($sidecars === [] ? '' : '; the managed sidecars file takes no name: include it from the dev stack'
+                . ' (`include: - docker-compose.sidecars.yml`), or delete it beside a custom dev stack')
         );
     }
 
     /**
-     * Files a named compose file pulls in with `include:`; they join its project.
+     * Files the named compose files pull in; they run in that project, never as one of their own.
      *
      * @param array<string, bool> $named
      * @return list<string>
      */
-    private function includedByNamed(Context $context, array $named): array
+    private function pulledInByNamed(Context $context, array $named): array
     {
-        $included = [];
+        $pulled = [];
         foreach (array_keys(array_filter($named)) as $file) {
-            $entries = Policy::parseYaml($context->read($file) ?? '')['include'] ?? [];
-            foreach (is_array($entries) ? $entries : [] as $entry) {
-                $paths = is_array($entry) ? ($entry['path'] ?? []) : $entry;
-                foreach ((array) $paths as $path) {
-                    if (is_string($path)) {
-                        $included[] = dirname($file) === '.' ? $path : dirname($file) . '/' . $path;
-                    }
-                }
-            }
+            array_push($pulled, ...Compose::pulledIn(dirname($file), $context->read($file) ?? ''));
         }
 
-        return $included;
+        return $pulled;
     }
 
     /**

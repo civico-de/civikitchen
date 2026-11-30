@@ -30,6 +30,18 @@ except that a break the consumers are adjusted for ships as a minor, marked
   it under `excludePaths`, and phpstan then refused the config. ckconform's
   `retired-template-copy` check names such an entry, and `--update` keeps the
   copy until it is dropped; an entry marked optional with ` (?)` does not hold it.
+- **ckconform accepts a compose file a named stack extends.** A service's
+  `extends: {file: …}` runs the file in that stack's project, as `include:`
+  does; `compose-project-name` failed it. For an unused managed sidecars file
+  the message names the include instead of asking for a project name.
+- **ckconform reads compose files with compose's own tags.** A `!reset` or
+  `!override` made `compose-project-name` see an empty file, and
+  `compose-floating-tag` and `monorepo-requires-mounted` report findings the
+  file does not have.
+- **`ckinit --update` creates no sidecars file beside a custom dev stack.** With
+  `.docker/docker-compose.yml` under `policy.template_custom`, nothing loads
+  `.docker/docker-compose.sidecars.yml`, and ckconform failed the unused file.
+  A custom stack that keeps or includes the file still gets it.
 
 ## [1.75.0] - 2026-11-29
 

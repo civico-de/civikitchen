@@ -34,6 +34,18 @@ final class MonorepoRequiresMountedCheckTest extends CheckTestCase
         $this->assertPasses($this->run_(new MonorepoRequiresMountedCheck(), $context));
     }
 
+    public function testPassesBesideAComposeTag(): void
+    {
+        $context = $this->dependent("    labels: !reset []\n    volumes:\n      - ../../base:/var/www/html/ext/base\n");
+        $this->assertPasses($this->run_(new MonorepoRequiresMountedCheck(), $context));
+    }
+
+    public function testPassesWithAnOverriddenVolumeList(): void
+    {
+        $context = $this->dependent("    volumes: !override\n      - ../../base:/var/www/html/ext/base\n");
+        $this->assertPasses($this->run_(new MonorepoRequiresMountedCheck(), $context));
+    }
+
     public function testPassesWithTheLongVolumeSyntax(): void
     {
         $context = $this->dependent(

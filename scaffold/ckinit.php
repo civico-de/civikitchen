@@ -250,6 +250,7 @@ if (preg_match('/^[a-z0-9]([a-z0-9_.-]*[a-z0-9])?$/', $vendor) !== 1) {
 require_once $yamlAutoload;
 require_once dirname(__DIR__) . '/toolbelt/ckconform/src/Policy.php';
 require_once dirname(__DIR__) . '/toolbelt/ckconform/src/ImageBootstraps.php';
+require_once dirname(__DIR__) . '/toolbelt/ckconform/src/Compose.php';
 
 $custom = [];
 $retiredCustom = [];
@@ -1247,6 +1248,28 @@ function retiredCopies(string $target, string $mode): array {
   return $result;
 }
 
+/**
+ * Repository-relative files the compose files under $target pull in.
+ *
+ * @return list<string>
+ */
+function composePulledIn(string $target): array {
+  $skip = ['.git', 'vendor', 'node_modules'];
+  $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+    new RecursiveDirectoryIterator($target, FilesystemIterator::SKIP_DOTS),
+    static fn (SplFileInfo $file): bool => !$file->isDir() || !in_array($file->getFilename(), $skip, TRUE),
+  ));
+  $pulled = [];
+  foreach ($files as $file) {
+    if (preg_match(\CiviKitchen\Ckconform\Compose::FILE_PATTERN, $file->getFilename()) === 1) {
+      $dir = ltrim(substr($file->getPath(), strlen($target)), '/');
+      array_push($pulled, ...\CiviKitchen\Ckconform\Compose::pulledIn($dir === '' ? '.' : $dir, (string) file_get_contents($file->getPathname())));
+    }
+  }
+
+  return $pulled;
+}
+
 function writeRendered(string $destination, string $relative, int $perms, string $content): void {
   $parent = dirname($destination);
   if (!is_dir($parent) && !mkdir($parent, 0775, TRUE) && !is_dir($parent)) {
@@ -1367,6 +1390,12 @@ foreach ($files as [$destination, $relative, $perms, $content]) {
   }
   if (isset($custom[$relative])) {
     fwrite(STDOUT, "custom    {$relative} (civikitchen.yaml template_custom)\n");
+    continue;
+  }
+  // The sidecars serve the template's dev stack; beside a custom one they stay only while a stack pulls them in.
+  if ($relative === '.docker/docker-compose.sidecars.yml' && isset($custom['.docker/docker-compose.yml']) && !is_file($destination)
+    && !in_array($relative, composePulledIn($target), TRUE)) {
+    fwrite(STDOUT, "custom    {$relative} (the dev stack .docker/docker-compose.yml is custom)\n");
     continue;
   }
   assertRegular($destination, $relative);

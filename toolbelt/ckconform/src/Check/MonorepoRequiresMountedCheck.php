@@ -8,6 +8,7 @@ use CiviKitchen\Ckconform\Check;
 use CiviKitchen\Ckconform\Context;
 use CiviKitchen\Ckconform\Policy;
 use CiviKitchen\Ckconform\Reporter;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * A same-repository `<requires>` dependency not bind-mounted at `<ext dir>/<key>`
@@ -151,10 +152,14 @@ final class MonorepoRequiresMountedCheck implements Check
      */
     private function mounts(Context $context, string $composeFile, array &$interpolated, ?string &$error): array
     {
-        $parsed = Policy::parseYaml($context->read($composeFile) ?? '', $error);
+        $parsed = Policy::parseYaml($context->read($composeFile) ?? '', $error, true);
         $services = is_array($parsed) ? ($parsed['services'] ?? null) : null;
         $app = is_array($services) ? ($services[self::SERVICE] ?? null) : null;
         $volumes = is_array($app) ? ($app['volumes'] ?? null) : null;
+        // `!override` replaces the list with its content; `!reset` leaves none.
+        if ($volumes instanceof TaggedValue) {
+            $volumes = $volumes->getTag() === 'override' ? $volumes->getValue() : [];
+        }
         if (!is_array($volumes)) {
             return [];
         }
