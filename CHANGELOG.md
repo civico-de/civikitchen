@@ -28,6 +28,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
   `:wordpress-master`, `:joomla-master` and `:backdrop-master` are the buildkit
   flavors on civicrm-core master, built, boot-tested and promoted daily by
   *Build Git Images*, each on its own.
+- **ckconform `requires-version`** checks the optional `version` attribute on
+  info.xml's `<requires><ext>`: a value that is not a plain minimum version
+  (`0.10.0`, `3.32`; no `v`, `>=` or `^`) fails, and a non-core dependency
+  without one gets a warning. CiviCRM ignores the attribute; deploy tooling
+  can refuse an outdated target with it.
 
 ### Changed
 
@@ -64,6 +69,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
   [template](scaffold/template/extension/.docker/docker-compose.yml) and set
   `CIVIKITCHEN_SITE_URL: "http://${COMPOSE_PROJECT_NAME}.localhost"`, then run
   `ckup`: the recreated container takes the new address and the database stays.
+  A `name:` with an underscore needs a hyphen instead, since CiviCRM rejects
+  an underscore in a host name, and ckinit seeds new stacks that way. The new
+  name is a new project with a fresh database: stop the old one first with
+  `docker compose -p <old_name> down` (`-v` drops its database as well).
   Until then the app keeps its port while Maildev and phpMyAdmin already
   answer by name. The managed tests/e2e/lib.sh finds either. CI stacks are
   unchanged ([dev stack](docs/extension-development.md#the-dev-stack),
