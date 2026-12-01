@@ -73,8 +73,11 @@ if (cd "$root" && PATH="$work/bin:$PATH" DOCKER_LOG="$work" CK_PROVISION_OVERRID
   bash tests/images/boot-test-standalone.sh example.org/civikitchen:standalone >/dev/null 2>&1); then
   fail "the boot test passed against a fake docker"
 fi
+# The app container is the run that installs the site; other runs precede it.
+app_run=$(grep -lz -x 'CIVICRM_AUTO_INSTALL=1' "$work"/run-* | head -n 1)
+[ -n "$app_run" ] || fail "the boot test started no app container"
 mounts=()
-mapfile -d '' run < "$work/run-2"
+mapfile -d '' run < "$app_run"
 for ((i = 1; i < ${#run[@]}; i++)); do
   if [ "${run[i - 1]}" = -v ]; then mounts+=("${run[i]}"); fi
 done
