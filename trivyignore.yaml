@@ -183,6 +183,26 @@ vulnerabilities:
       Recheck after a buildkit rebuild.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-137199
+    paths:
+      - "home/buildkit/buildkit/**"
+    statement: >-
+      cross-spawn 4.0.2, same civicrm-cv chain as CVE-2024-21538. The command
+      injection exists only on Windows, where cross-spawn wraps commands in
+      cmd.exe; these images run Linux. Scoped: toolbelt/oxlint resolves a fixed
+      cross-spawn, so a regression there surfaces. Recheck after a buildkit rebuild.
+    expired_at: 2027-01-31
+
+  - id: CVE-2026-137200
+    paths:
+      - "home/buildkit/buildkit/**"
+    statement: >-
+      engine.io 6.6.11 via karma@6.4.4 -> socket.io@4.8.0. The DoS needs a
+      client sending a crafted upgrade request to a listening engine.io server;
+      only hand-run karma starts one, on the developer's own machine, never the
+      served site. Recheck after a buildkit rebuild; 6.6.12 clears it.
+    expired_at: 2027-01-31
+
   - id: CVE-2025-7783
     statement: >-
       form-data 2.3.3 via karma-phantomjs-launcher@1.0.4 ->
