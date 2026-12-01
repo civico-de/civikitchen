@@ -22,6 +22,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
   alpha has no tag, so every run stopped with exit 2. It now reads
   `/usr/local/share/civikitchen/civicrm-source.log` and keeps a git-source
   image's own `tests/`.
+- **A standalone image is published only after `ckcoretest` ran a core test in
+  it.** The boot test now runs one, on a git-source image with core's PHPUnit
+  bootstrap mounted over itself; it used to check only that the tool exists.
 
 ### Security
 

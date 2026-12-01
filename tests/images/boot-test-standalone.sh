@@ -53,6 +53,18 @@ if [ -n "${CK_PROVISION_OVERRIDE:-}" ]; then
     echo "==> provision.sh overridden from ${CK_PROVISION_OVERRIDE}"
 fi
 
+# A git-source image ships core's tests/. Its PHPUnit bootstrap is mounted over
+# itself, the way a caller brings single files of a newer commit.
+CORE_BOOT=/var/www/html/core/tests/phpunit/CiviTest/bootstrap.php
+git_source=0
+source_log="$(docker run --rm --entrypoint '' "${IMAGE}" cat /usr/local/share/civikitchen/civicrm-source.log)"
+if grep -q '^git \. ' <<<"${source_log}"; then
+    git_source=1
+    mkdir -p "${FIXTURE}/core-mount"
+    docker run --rm --entrypoint '' "${IMAGE}" cat "${CORE_BOOT}" > "${FIXTURE}/core-mount/bootstrap.php"
+    extra+=(-v "${FIXTURE}/core-mount/bootstrap.php:${CORE_BOOT}:ro")
+fi
+
 echo "==> boot-test (standalone) ${IMAGE} database=${DATABASE_IMAGE}"
 docker network create "${NET}" >/dev/null
 docker run -d --name "${DB}" --network "${NET}" \
@@ -207,6 +219,21 @@ for round in 1 2; do
         fail=1
     fi
 done
+
+# 8b) ckcoretest runs a core test headless: with the tag's tests on a release
+# tarball, with the image's own beside the mounted file on a git-source image.
+if docker exec "${APP}" ckcoretest tests/phpunit/CRM/Utils/ArrayTest.php > "${FIXTURE}/ckcoretest.log" 2>&1 \
+    && grep -Eq '^OK \([0-9]+ tests?, ' "${FIXTURE}/ckcoretest.log"; then
+    echo "  ✓ ckcoretest runs a core test (git source: ${git_source})"
+else
+    echo "  ✗ ckcoretest runs a core test (git source: ${git_source})"
+    tail -n 30 "${FIXTURE}/ckcoretest.log"
+    fail=1
+fi
+if [ "${git_source}" = 1 ]; then
+    check "ckcoretest keeps a git-source image's tests without a mount" \
+        "docker run --rm --entrypoint '' '${IMAGE}' ckcoretest --fetch-only > '${FIXTURE}/ckcoretest-plain.log' 2>&1"
+fi
 
 # 9) Word replacements reach ts() (core patch i18n-boot-replacements). The boot
 # caches the en_US list before the DSN is known, so only an en_US site shows it.
