@@ -14,6 +14,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- **`ckcoretest` runs on a git-source image with a mounted bootstrap.** Mounting
+  core's `tests/phpunit/CiviTest/bootstrap.php` or `phpunit.xml.dist` from a
+  newer commit into `standalone-master` made it fetch the tag's tests, and an
+  alpha has no tag, so every run stopped with exit 2. It now reads
+  `/usr/local/share/civikitchen/civicrm-source.log` and keeps a git-source
+  image's own `tests/`.
+
 ## [1.75.1] - 2026-11-30
 
 ### Fixed

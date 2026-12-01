@@ -40,6 +40,8 @@ chmod +x "$work/bin/php"
 printf '#!/bin/sh\necho "www-data:x:33:33::%s/www:/bin/sh"\n' "$work" > "$work/bin/getent"
 chmod +x "$work/bin/getent"
 export PATH="$work/bin:$PATH" PHPUNIT_LOG="$work/phpunit.log" PHP_LOG="$work/php.log" CK_CORE_DIR="$core"
+# The host or toolchain container's own source log must not decide these cases.
+export CK_SOURCE_LOG="$work/no-source-log"
 
 printf '#!/bin/sh\necho 1000\n' > "$work/bin/id"
 chmod +x "$work/bin/id"
@@ -124,6 +126,31 @@ fi
 grep -q 'core 6.21.alpha1 has no tag' "$work/err" || fail "the refusal must name the untagged version: $(cat "$work/err")"
 grep -q 'CIVICRM_SOURCE=git' "$work/err" || fail "the refusal must point at git-source images: $(cat "$work/err")"
 [[ ! -e "$alpha/tests" ]] || fail "a refused fetch must not touch the core tree"
+
+# A git-source alpha image ships tests/; its bootstrap and config mounted from a newer
+# commit fetch nothing. Without the image's git source line the same tree still refuses.
+gitimg="$work/gitimg"
+mkdir -p "$gitimg/xml" "$gitimg/tests/phpunit/CiviTest" "$gitimg/tests/phpunit/CRM"
+echo '<?xml version="1.0"?><version><version_no>6.22.alpha1</version_no></version>' > "$gitimg/xml/version.xml"
+echo 'of the branch' > "$gitimg/phpunit.xml.dist"
+echo 'of the branch' > "$gitimg/tests/phpunit/CiviTest/bootstrap.php"
+echo 'of the image' > "$gitimg/tests/phpunit/CRM/ImageTest.php"
+{
+  printf '93 36 0:52 /src/a %s/phpunit.xml.dist ro - virtiofs mount0 rw\n' "$gitimg"
+  printf '94 36 0:52 /src/a %s/tests/phpunit/CiviTest/bootstrap.php ro - virtiofs mount0 rw\n' "$gitimg"
+} > "$work/mountinfo-gitimg"
+printf 'git . 0154775caf4bcf0813b55f0047621315ec33ac3d\ngit packages afc94e3680d2de329213063600dd210234034130\n' > "$work/source-git.log"
+CK_SOURCE_LOG="$work/source-git.log" CK_MOUNTINFO="$work/mountinfo-gitimg" CK_CORE_DIR="$gitimg" CK_CORE_REPO="$work/core.git" \
+  bash "$root/toolbelt/bin/ckcoretest" --fetch-only >"$work/out" 2>&1 \
+  || fail "a git-source image with a mounted bootstrap must not fetch: $(cat "$work/out")"
+[[ "$(cat "$gitimg/tests/phpunit/CRM/ImageTest.php")" == 'of the image' && ! -e "$gitimg/tests/.ckcoretest-version" ]] \
+  || fail "a git-source image's tests/ must stay as it is"
+printf 'tarball https://download.civicrm.org/civicrm-6.20.1-standalone.tar.gz\n' > "$work/source-tarball.log"
+if CK_SOURCE_LOG="$work/source-tarball.log" CK_MOUNTINFO="$work/mountinfo-gitimg" CK_CORE_DIR="$gitimg" CK_CORE_REPO="$work/core.git" \
+  bash "$root/toolbelt/bin/ckcoretest" --fetch-only >/dev/null 2>"$work/err"; then
+  fail "a tarball image with only mounted bootstrap and config must still fetch, and refuse an untagged version"
+fi
+grep -q 'core 6.22.alpha1 has no tag' "$work/err" || fail "the tarball refusal must name the untagged version: $(cat "$work/err")"
 
 # tests/ from a checkout mounted into a release tarball: the phpunit config and the seed
 # SQL still come from the tag, and the mounted tests stay as they are.

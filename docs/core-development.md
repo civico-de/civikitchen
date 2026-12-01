@@ -42,8 +42,10 @@ the settings level, which leaves those suites without a database connection:
 `ckcoretest --e2e tests/extensions/router-test/tests/phpunit`.
 
 A core version without a git tag, such as an alpha from `master`, comes from
-a git-source image, which keeps its tests. `ckcoretest` has nothing to fetch
-for it and stops with a message if `tests/` is missing.
+a git-source image, which keeps its tests. `ckcoretest` reads the image's
+`civicrm-source.log` and fetches nothing there, also when single files of a
+newer commit, such as `tests/phpunit/CiviTest/bootstrap.php`, are mounted over
+it. On a tarball image it stops with a message if `tests/` is missing.
 
 It covers the headless PHP suites: api, CRM, Civi and the extensions. It
 refuses to run until `TEST_DB_DSN` is provisioned.

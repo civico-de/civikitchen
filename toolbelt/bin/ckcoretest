@@ -45,6 +45,7 @@ fi
 
 : "${CK_CORE_DIR:=/var/www/html/core}"
 : "${CK_CORE_REPO:=https://github.com/civicrm/civicrm-core.git}"
+: "${CK_SOURCE_LOG:=/usr/local/share/civikitchen/civicrm-source.log}"
 
 if [ ! -d "${CK_CORE_DIR}" ]; then
   echo "[ckcoretest] No core tree at ${CK_CORE_DIR} (set CK_CORE_DIR)" >&2
@@ -107,7 +108,10 @@ fetch=none
 # A checkout's tests/ is complete; single mounted files, such as a branch's changes, are not.
 boot="${CK_CORE_DIR}/tests/phpunit/CiviTest/bootstrap.php"
 config="${CK_CORE_DIR}/phpunit.xml.dist"
-if [ -f "${boot}" ] && [ -f "${config}" ] && [ ! -f "${marker}" ] && ! is_mount_point "${boot}" && ! is_mount_point "${config}"; then
+if [ -r "${CK_SOURCE_LOG}" ] && grep -q '^git \. ' "${CK_SOURCE_LOG}"; then
+  # A git-source image built core with its tests/; mounted files of a newer commit only replace parts of it.
+  echo "[ckcoretest] ${CK_CORE_DIR}/tests ships with this git-source image — not fetching"
+elif [ -f "${boot}" ] && [ -f "${config}" ] && [ ! -f "${marker}" ] && ! is_mount_point "${boot}" && ! is_mount_point "${config}"; then
   echo "[ckcoretest] ${CK_CORE_DIR}/tests already present (git checkout?) — not touching it"
 elif [ -d "${CK_CORE_DIR}/tests/phpunit" ] && [ ! -f "${marker}" ] && in_mount "${CK_CORE_DIR}/tests"; then
   fetch=config
