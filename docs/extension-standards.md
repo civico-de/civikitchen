@@ -562,11 +562,26 @@ leaves that file out.
 
 An extension that ships translations keeps one catalog per locale at
 `l10n/<locale>/LC_MESSAGES/<file>.po`, beside the `.mo` that CiviCRM reads at
-runtime. Compile after every edit:
+runtime; `<file>` is info.xml's `<file>`. `ckl10n` maintains both from the
+extension root:
 
 ```bash
-msgfmt -o l10n/de_DE/LC_MESSAGES/myext.mo l10n/de_DE/LC_MESSAGES/myext.po
+ckl10n update de_DE   # extract, merge into the .po (created if new), compile the .mo
+ckl10n check          # exit 1 listing what is not translated or not current
 ```
+
+`update` extracts with CiviCRM's own civistrings from the git-listed files the
+extension ships (no `tests/`, `vendor/`, `node_modules/` or nested extension):
+`ts()` and `E::ts()` in PHP, `{ts}` in templates, the label keys of `.mgd.php`
+files, which SearchKit translates when it reads a display, and `ts()` in JS and
+Angular partials. Bare text in an `.aff.html` is left out: Afform looks it up in
+core's catalog only. A `ts()` call in a form layout also resolves in core's
+catalog unless the extension rewrites it. Entries no source names any more are
+dropped. `check` reports strings missing from the catalog, untranslated and
+fuzzy entries, entries no source names, `%1` placeholders that differ from the
+source, plural forms left empty, a catalog msgfmt rejects, and a `.mo` that is
+missing or does not match its `.po`.
+Translators edit only the `.po`; run `update` again before committing.
 
 ckconform's translation-catalog check fails when a `.mo` is missing, lacks a
 translated string of its `.po` or carries an older translation of it. It warns

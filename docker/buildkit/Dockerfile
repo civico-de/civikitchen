@@ -27,7 +27,7 @@ ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
 # -dev headers are purged in the same layer, keeping the libraries the .so link.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl git unzip zip rsync patch acl bzip2 jq \
+        ca-certificates curl git unzip zip rsync patch acl bzip2 jq gettext \
         default-mysql-client \
     && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
@@ -64,7 +64,7 @@ ARG MAGO_SHA256_X86_64
 ARG MAGO_SHA256_AARCH64
 ARG NPM_VERSION
 ARG INFECTION_VERSION
-# The one composer root of the toolbelt; install-dev-tools.sh installs from it.
+# The toolbelt's main composer root; install-dev-tools.sh installs from it.
 COPY composer.json composer.lock /opt/civikitchen/
 # The toolbelt as in a checkout, minus the standalone-only cktestreset,
 # ckcoretest and ckboot.

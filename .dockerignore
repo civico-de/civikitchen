@@ -12,6 +12,7 @@ toolbelt/oxfmt/node_modules
 # The composer root's vendor/ from a local test run is the host's, not the
 # image's; composer.lock is the opposite: it MUST reach the image.
 /vendor
+toolbelt/civistrings/vendor
 toolbelt/mago-ext/tests/.work
 toolbelt/ckconform/.phpunit.result.cache
 toolbelt/phpstan/.phpunit.result.cache

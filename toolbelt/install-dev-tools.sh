@@ -107,6 +107,9 @@ EOF
     chmod +x "/usr/local/bin/${tool}"
 done
 
+# ckl10n's extractor has its own root: civistrings needs nikic/php-parser 4.
+composer install --working-dir="${TOOLBELT}/civistrings" --no-interaction --no-progress --no-dev
+
 # ---------------------------------------------------------------------------
 # infection has its own root: it follows the image's PHP version.
 INFECTION_DIR=/opt/civikitchen-infection

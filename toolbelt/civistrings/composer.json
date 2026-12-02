@@ -1,0 +1,23 @@
+{
+    "name": "civikitchen/civistrings",
+    "description": "CiviCRM's string extractor for ckl10n, in its own root: it needs nikic/php-parser 4, the root's rector and phpstan need 5.",
+    "license": "AGPL-3.0-or-later",
+    "require": {
+        "civicrm/strings": "dev-master#dd51f8fbd7f2d124458775ccc0db61c27ab6a451"
+    },
+    "config": {
+        "allow-plugins": {
+            "civicrm/composer-downloads-plugin": true
+        },
+        "platform": {
+            "php": "8.1.31"
+        },
+        "sort-packages": true
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/civicrm/civistrings"
+        }
+    ]
+}

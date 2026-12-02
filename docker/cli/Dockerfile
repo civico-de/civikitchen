@@ -6,7 +6,7 @@ FROM docker:29.10.0-cli AS docker-cli
 # Debian: make fetches glibc builds of Node, uv and mago.
 FROM debian:trixie-slim AS toolchain
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git git-lfs jq make patch unzip xz-utils zip \
+ && apt-get install -y --no-install-recommends ca-certificates curl gettext git git-lfs jq make patch unzip xz-utils zip \
       php-cli php-mbstring php-phpdbg php-xml php-zip \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker

@@ -26,6 +26,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
   packages are all the build stages; a build that stages nothing is reported.
   ckeslint leaves that script out of an extension's lint and type check
   ([extension releases](docs/extension-releases.md#browser-libraries-from-npm)).
+- `ckl10n update` extracts an extension's strings with civistrings, merges
+  them into `l10n/<locale>/LC_MESSAGES/<file>.po` and compiles the `.mo`;
+  `ckl10n check` exits non-zero on missing, untranslated, fuzzy or unused
+  entries, differing placeholders and a stale `.mo`. The images ship GNU
+  gettext for it.
 
 ### Fixed
 

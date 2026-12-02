@@ -1,0 +1,200 @@
+#!/bin/bash
+#
+# ckl10n — an extension's gettext catalogs: civistrings extracts the ts()
+# strings, GNU gettext merges them into l10n/<locale>/LC_MESSAGES/<file>.po and
+# compiles the .mo CiviCRM reads.
+#
+set -uo pipefail
+
+# shellcheck source=../lib/ckcommon.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/ckcommon.sh"
+
+CIVISTRINGS="${ck_root}/civistrings"
+
+usage() {
+  cat <<'EOF'
+ckl10n — gettext catalogs for a CiviCRM extension.
+
+  ckl10n update [LOCALE...]   extract the strings, merge them into each catalog
+                              (creating it for a named LOCALE), compile the .mo
+  ckl10n check [LOCALE...]    exit 1 listing strings missing from a catalog,
+                              untranslated or fuzzy ones, entries no source
+                              uses, %N placeholders the translation drops or
+                              adds, and a .mo that does not match its .po
+
+Run from the extension root. Without LOCALE both act on every existing
+l10n/<locale>/LC_MESSAGES/<file>.po, <file> being info.xml's <file>, the name
+CiviCRM loads. Sources are the git-listed files outside tests/, vendor/,
+node_modules/ and nested extensions. Exit 2 means the check could not run.
+EOF
+}
+
+# Every message's msgid (with its msgctxt), once per message, header skipped.
+list_ids() {
+  msgexec -i "$1" sh -c '[ -z "$MSGEXEC_MSGID" ] || [ "${MSGEXEC_PLURAL_FORM:-0}" != 0 ] || printf "    %s%s\n" "${MSGEXEC_MSGCTXT:+[$MSGEXEC_MSGCTXT] }" "$MSGEXEC_MSGID"'
+}
+
+# $1 = heading, $2 = PO file; prints the heading and the ids, returns 1 if any.
+report() {
+  local ids
+  ids=$(list_ids "$2") || ck_die "msgexec failed on $2"
+  [ -n "$ids" ] || return 0
+  printf '  %s:\n%s\n' "$1" "$ids"
+  return 1
+}
+
+# The translations whose set of %N and %count placeholders differs from their
+# source. Plural forms match msgid_plural; form 0 may match msgid and say "one" without %count.
+placeholder_mismatches() {
+  msgexec -i "$1" sh -c '
+    [ -n "$MSGEXEC_MSGID" ] || exit 0
+    dst=$(cat)
+    [ -n "$dst" ] || exit 0
+    set_of() { printf "%s" "$1" | grep -oE "%([0-9]+|count)" | sort -u | tr "\n" " "; }
+    b=$(set_of "$dst")
+    a=$(set_of "$MSGEXEC_MSGID")
+    if [ -n "${MSGEXEC_MSGID_PLURAL:-}" ]; then
+      p=$(set_of "$MSGEXEC_MSGID_PLURAL")
+      if [ "${MSGEXEC_PLURAL_FORM:-0}" != 0 ]; then
+        a=$p
+      elif [ "$b" = "$p" ] || [ "$(printf "%s" "$b" | sed "s/%count //")" = "$(printf "%s" "$a" | sed "s/%count //")" ]; then
+        a=$b
+      fi
+    fi
+    [ "$a" = "$b" ] || printf "    %s (%s→ %s)\n" "$MSGEXEC_MSGID" "${a:-none }" "${b:-none}"'
+}
+
+# Translated plural entries with an empty form: ngettext returns "" for those counts.
+empty_plural_forms() {
+  msgexec -i "$1" sh -c '
+    [ -n "$MSGEXEC_MSGID" ] && [ -n "${MSGEXEC_MSGID_PLURAL:-}" ] || exit 0
+    [ -n "$(cat)" ] || printf "    %s (form %s)\n" "$MSGEXEC_MSGID" "${MSGEXEC_PLURAL_FORM:-0}"'
+}
+
+cmd="${1:-}"
+case "${cmd}" in
+  update|check) shift ;;
+  -h|--help|help) usage; exit 0 ;;
+  "") usage >&2; exit 2 ;;
+  *) echo "ckl10n: unknown command: ${cmd}" >&2; usage >&2; exit 2 ;;
+esac
+
+ck_require_extension_root
+for tool in msgattrib msgcomm msgexec msgfmt msginit msgmerge msgunfmt php; do
+  command -v "${tool}" >/dev/null || ck_die "${tool} is not on PATH (GNU gettext and PHP are required)."
+done
+[ -f "${CIVISTRINGS}/vendor/autoload.php" ] || ck_die "civistrings is not installed at ${CIVISTRINGS}; in a checkout run: composer install --working-dir=toolbelt/civistrings"
+
+domain=$(ck_xml_field info.xml file) || ck_die "cannot read <file> from info.xml."
+[ -n "${domain}" ] || ck_die "info.xml has no <file>."
+
+locales=()
+for arg in "$@"; do
+  [[ "${arg}" =~ ^[a-z]{2,3}_[A-Z]{2}$ ]] || ck_die "not a locale: ${arg} (expected e.g. de_DE)."
+  locales+=("${arg}")
+done
+if [ "${#locales[@]}" -eq 0 ]; then
+  for po in l10n/*/LC_MESSAGES/"${domain}".po; do
+    [ -f "${po}" ] || continue
+    loc=${po#l10n/}
+    locales+=("${loc%%/*}")
+  done
+fi
+if [ "${#locales[@]}" -eq 0 ]; then
+  if [ "${cmd}" = check ]; then
+    echo "ckl10n: no l10n/*/LC_MESSAGES/${domain}.po here, nothing to check."
+    exit 0
+  fi
+  ck_die "no catalog yet; name the locale to create: ckl10n update de_DE"
+fi
+
+work=$(mktemp -d) || ck_die "mktemp failed."
+trap 'rm -rf "${work}"' EXIT
+
+# The template every catalog is merged against: the git-listed sources the
+# extension ships, so no tests, vendored code or nested extension.
+excludes=(':(exclude,glob)**/tests/**' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/node_modules/**')
+ck_git ls-files -z --cached --others --exclude-standard -- ':(glob)*/**/info.xml' > "${work}/nested" \
+  || ck_die "git ls-files failed; ckl10n reads its sources from git."
+while IFS= read -r -d '' info; do
+  excludes+=(":(exclude,literal)${info%/info.xml}")
+done < "${work}/nested"
+ck_git ls-files -z --cached --others --exclude-standard -- . "${excludes[@]}" > "${work}/files" \
+  || ck_die "git ls-files failed; ckl10n reads its sources from git."
+[ -s "${work}/files" ] || ck_die "git lists no source files here; is the extension inside another repository's ignored path?"
+php "${CIVISTRINGS}/extract.php" "${domain}" < "${work}/files" > "${work}/${domain}.pot" \
+  || ck_die "extracting the strings failed."
+msgfmt --check-format -o /dev/null "${work}/${domain}.pot" || ck_die "civistrings wrote an unreadable template."
+
+rc=0
+for loc in "${locales[@]}"; do
+  dir="l10n/${loc}/LC_MESSAGES"
+  po="${dir}/${domain}.po"
+  mo="${dir}/${domain}.mo"
+
+  if [ "${cmd}" = update ]; then
+    if [ -f "${po}" ]; then
+      msgmerge --quiet --previous -o "${work}/merged.po" "${po}" "${work}/${domain}.pot" \
+        || ck_die "merging ${po} failed."
+      # Stdout, not -o: with no entries left -o writes nothing and keeps the old catalog.
+      msgattrib --no-obsolete "${work}/merged.po" > "${work}/clean.po" || ck_die "writing ${po} failed."
+      cp "${work}/clean.po" "${po}" || ck_die "writing ${po} failed."
+    else
+      mkdir -p "${dir}"
+      msginit --no-translator --locale="${loc}" -i "${work}/${domain}.pot" -o "${po}" 2>/dev/null \
+        || ck_die "creating ${po} failed."
+    fi
+    msgfmt --check-format --check-domain --statistics -o "${mo}" "${po}" 2>&1 | sed "s|^|${po}: |"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || ck_die "compiling ${mo} failed."
+    continue
+  fi
+
+  echo "== ckl10n check ${po}"
+  if [ ! -f "${po}" ]; then
+    echo "  no catalog; create it with: ckl10n update ${loc}"
+    rc=1
+    continue
+  fi
+  found=0
+  if ! msgfmt --check-format --check-header --check-domain -o "${work}/fresh.mo" "${po}" 2>"${work}/msgfmt.err"; then
+    printf '  msgfmt rejects the catalog:\n'; sed 's/^/    /' "${work}/msgfmt.err"
+    rc=1
+    continue
+  fi
+  # Stdout, not -o: an empty result writes no file, an empty stdout is a valid empty catalog.
+  msgcomm --unique "${po}" "${work}/${domain}.pot" > "${work}/unique.po" || ck_die "msgcomm failed on ${po}."
+  msgcomm --more-than=1 "${work}/${domain}.pot" "${work}/unique.po" > "${work}/missing.po" || ck_die "msgcomm failed."
+  msgcomm --more-than=1 "${po}" "${work}/unique.po" > "${work}/unused.po" || ck_die "msgcomm failed."
+  msgattrib --untranslated --no-obsolete "${po}" > "${work}/untranslated.po" || ck_die "msgattrib failed on ${po}."
+  msgattrib --only-fuzzy --no-obsolete "${po}" > "${work}/fuzzy.po" || ck_die "msgattrib failed on ${po}."
+  for pair in "missing.po:not in the catalog (run ckl10n update)" \
+      "untranslated.po:untranslated" "fuzzy.po:fuzzy" \
+      "unused.po:in the catalog but in no source (run ckl10n update)"; do
+    [ -s "${work}/${pair%%:*}" ] || continue
+    report "${pair#*:}" "${work}/${pair%%:*}" || found=1
+  done
+
+  msgattrib --translated --no-obsolete "${po}" > "${work}/translated.po" || ck_die "msgattrib failed on ${po}."
+  empty=$(empty_plural_forms "${work}/translated.po") || ck_die "msgexec failed on ${po}."
+  if [ -n "${empty}" ]; then
+    printf '  plural forms left empty:\n%s\n' "${empty}"
+    found=1
+  fi
+  mismatches=$(placeholder_mismatches "${po}") || ck_die "msgexec failed on ${po}."
+  if [ -n "${mismatches}" ]; then
+    printf '  placeholders differ:\n%s\n' "${mismatches}"
+    found=1
+  fi
+  if [ ! -f "${mo}" ]; then
+    echo "  ${mo} is missing (run ckl10n update)"
+    found=1
+  elif ! cmp -s <(msgunfmt "${work}/fresh.mo") <(msgunfmt "${mo}" 2>/dev/null); then
+    echo "  ${mo} does not match ${po} (run ckl10n update)"
+    found=1
+  fi
+  if [ "${found}" -eq 0 ]; then
+    echo "  complete: $(list_ids "${po}" | wc -l | tr -d ' ') strings"
+  fi
+  [ "${found}" -eq 0 ] || rc=1
+done
+exit "${rc}"

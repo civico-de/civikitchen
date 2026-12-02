@@ -81,7 +81,7 @@ ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
 # purged in the same layer, keeping the libraries the .so files link against.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl git unzip zip jq mariadb-client zstd locales \
+        ca-certificates curl git unzip zip jq mariadb-client zstd locales gettext \
     && printf '%s\n' 'en_US.UTF-8 UTF-8' 'tr_TR.UTF-8 UTF-8' > /etc/locale.gen \
     && locale-gen \
     && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
@@ -140,7 +140,7 @@ ARG MAGO_SHA256_X86_64
 ARG MAGO_SHA256_AARCH64
 ARG NPM_VERSION
 ARG INFECTION_VERSION
-# The one composer root of the toolbelt; install-dev-tools.sh installs from it.
+# The toolbelt's main composer root; install-dev-tools.sh installs from it.
 COPY composer.json composer.lock /opt/civikitchen/
 # The toolbelt as in a checkout; the tools resolve everything from their real path.
 COPY toolbelt /opt/civikitchen/toolbelt
