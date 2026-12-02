@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.76.0] - 2026-12-02
+
 ### Added
 
 - **Browser libraries from npm without a build script of your own.** An
@@ -3309,7 +3311,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.75.1...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.76.0...HEAD
+[1.76.0]: https://github.com/civico-de/civikitchen/compare/v1.75.1...v1.76.0
 [1.75.1]: https://github.com/civico-de/civikitchen/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/civico-de/civikitchen/compare/v1.74.1...v1.75.0
 [1.74.1]: https://github.com/civico-de/civikitchen/compare/v1.74.0...v1.74.1
