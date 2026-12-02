@@ -14,6 +14,19 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Added
+
+- **Browser libraries from npm without a build script of your own.** An
+  extension names the files it serves under `civikitchen.vendor` in
+  package.json; ckinit then manages `.civikitchen/vendor-assets.ts`, which the
+  build script runs to copy them, with the package's license and its
+  dependencies' licenses, to `dist/vendor/<package>/`. The release archive
+  carries exactly those files, and ckconform requires an exact pin in
+  dependencies. `policy.dist.build.outputs` is optional when the vendor
+  packages are all the build stages; a build that stages nothing is reported.
+  ckeslint leaves that script out of an extension's lint and type check
+  ([extension releases](docs/extension-releases.md#browser-libraries-from-npm)).
+
 ### Fixed
 
 - **`ckcoretest` runs on a git-source image with a mounted bootstrap.** Mounting

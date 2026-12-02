@@ -1061,6 +1061,37 @@ final class SharedPhpTest extends TestCase
         self::assertFileDoesNotExist($this->temporary . '/cli/org.example.staged-1.0.0.zip');
     }
 
+    public function testReleaseStagesTheVendorPackagesOfPackageJson(): void
+    {
+        $repository = $this->stagedRepository([]);
+        $this->write($repository, 'civikitchen.yaml', "version: 1\npolicy:\n  dist:\n    build:\n      tool: bun\n");
+        $this->write($repository, 'package.json', '{"packageManager": "bun@1.4.0", "dependencies": {"@acme/widget": "2.1.0"},'
+            . ' "civikitchen": {"vendor": {"@acme/widget": ["dist/widget.js"]}}}');
+        $this->git($repository, 'add', '-A');
+        $this->git($repository, '-c', 'user.name=ck', '-c', 'user.email=ck@example.org', 'commit', '-q', '-m', 'vendor');
+
+        [$status, $entries] = $this->releaseDist($repository);
+        self::assertSame(1, $status, 'released without the staged vendor directory');
+        self::assertSame([], $entries);
+
+        $this->write($repository, 'dist/vendor/@acme/widget/dist/widget.js', 'widget();');
+        $this->write($repository, 'dist/vendor/@acme/widget/LICENSE', 'MIT');
+        $this->write($repository, 'dist/vendor/@acme/widget/stale.js', 'earlier();');
+        $this->write($repository, 'dist/other.js', 'undeclared();');
+        [$status, $entries] = $this->releaseDist($repository);
+        self::assertSame(1, $status, 'released without THIRD-PARTY-LICENSES');
+
+        $this->write($repository, 'dist/vendor/@acme/widget/THIRD-PARTY-LICENSES', 'None.');
+        [$status, $entries] = $this->releaseDist($repository);
+
+        self::assertSame(0, $status);
+        self::assertContains('org.example.staged/dist/vendor/@acme/widget/dist/widget.js', $entries);
+        self::assertContains('org.example.staged/dist/vendor/@acme/widget/LICENSE', $entries);
+        self::assertContains('org.example.staged/dist/vendor/@acme/widget/THIRD-PARTY-LICENSES', $entries);
+        self::assertNotContains('org.example.staged/dist/other.js', $entries);
+        self::assertNotContains('org.example.staged/dist/vendor/@acme/widget/stale.js', $entries);
+    }
+
     public function testReleaseRefusesDeclaredBuildOutputThatGitTracks(): void
     {
         $repository = $this->stagedRepository(['staged.php']);

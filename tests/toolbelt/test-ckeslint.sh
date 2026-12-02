@@ -115,6 +115,31 @@ status=0
 [ "$status" = 1 ] || fail "options.typeCheck in an own .oxlintrc.json should exit 1, got $status: $(cat "$work/tc-rc-on.out")"
 compare "$(expected "$work/tc")" "$(reported "$work/tc-rc-on.out" 'typescript\(TS[0-9]+\)')" own-config-type-check
 
+# --- managed template scripts ----------------------------------------------
+# ckinit's scripts belong to civikitchen and are tested here; an extension's
+# lint and type check leave them out, also under the repo's own .oxlintrc.json,
+# and still check the repo's own files beside them.
+mkdir -p "$work/managed/.civikitchen"
+cp "$root/scaffold/template/extension/.civikitchen/vendor-assets.ts" "$work/managed/.civikitchen/"
+cp "$fixtures/../ckeslint-typecheck/info.xml" "$work/managed/"
+printf 'version: 1\npolicy:\n  javascript:\n    type_check: true\n' > "$work/managed/civikitchen.yaml"
+(cd "$work/managed" && git init -q . && git add -A && git -c user.email=ck@example.org -c user.name=ck commit -qm fixture)
+(cd "$work/managed" && php "$root/toolbelt/bin/ckeslint" --format=unix) > "$work/managed.out" 2>&1 \
+  || fail "the managed vendor-assets.ts fails ckeslint in an extension: $(cat "$work/managed.out")"
+grep -q 'no JavaScript or TypeScript in this repo' "$work/managed.out" \
+  || fail "ckeslint selected the managed script: $(cat "$work/managed.out")"
+echo 'var unused = 1;' > "$work/managed/.civikitchen/broken.js"
+echo 'var ok = 1; export default ok;' > "$work/managed/widget.js"
+echo '{"rules": {"no-unused-vars": "error"}}' > "$work/managed/.oxlintrc.json"
+printf 'version: 1\npolicy:\n  license: Proprietary\n' > "$work/managed/civikitchen.yaml"
+(cd "$work/managed" && git add -A && git -c user.email=ck@example.org -c user.name=ck commit -qm more)
+status=0
+(cd "$work/managed" && php "$root/toolbelt/bin/ckeslint" --format=unix) > "$work/managed-rc.out" 2>&1 || status=$?
+[ "$status" = 1 ] || fail "the repo's own file under .civikitchen/ should fail, got $status: $(cat "$work/managed-rc.out")"
+grep -q '2 JS/TS file(s) to lint' "$work/managed-rc.out" || fail "the managed script was counted: $(cat "$work/managed-rc.out")"
+grep -q '^.civikitchen/broken.js:' "$work/managed-rc.out" || fail "the repo's own .civikitchen/broken.js was not linted: $(cat "$work/managed-rc.out")"
+! grep -q 'vendor-assets.ts' "$work/managed-rc.out" || fail "the managed script was linted: $(cat "$work/managed-rc.out")"
+
 # --- core mode --------------------------------------------------------------
 cp -R "$fixtures/core" "$work/core"
 # Vendored, minified and test JS are not core's own code; each would fail.

@@ -1164,6 +1164,27 @@ if out=$("$root/scaffold/ckinit.php" --check "$work/strauss" 2>&1); then
 fi
 grep -q 'cannot parse .*composer.json' <<<"$out"
 
+# The vendor-assets runner exists only where package.json declares
+# civikitchen.vendor; there it is managed, and seeding keeps the repo's package.json.
+test ! -e "$work/clean/.civikitchen/vendor-assets.ts"
+cp -R "$work/clean" "$work/vendor"
+printf '%s\n' '{"dependencies": {"acme-widget": "2.1.0"}, "civikitchen": {"vendor": {"acme-widget": ["dist/widget.js"]}}}' > "$work/vendor/package.json"
+out=$("$root/scaffold/ckinit.php" --check "$work/vendor" 2>&1 || true)
+grep -q 'missing   .civikitchen/vendor-assets.ts' <<<"$out" || { echo "an absent vendor-assets runner was not reported: $out" >&2; exit 1; }
+"$root/scaffold/ckinit.php" --update "$work/vendor" >/dev/null
+cmp "$work/vendor/.civikitchen/vendor-assets.ts" "$root/scaffold/template/extension/.civikitchen/vendor-assets.ts"
+"$root/scaffold/ckinit.php" --check "$work/vendor" >/dev/null
+cp -R "$work/clean" "$work/vendor-seed"
+cp "$work/vendor/package.json" "$work/vendor-seed/package.json"
+"$root/scaffold/ckinit.php" --force "$work/vendor-seed" >/dev/null
+cmp "$work/vendor-seed/.civikitchen/vendor-assets.ts" "$root/scaffold/template/extension/.civikitchen/vendor-assets.ts"
+printf '%s\n' '{' > "$work/vendor/package.json"
+if out=$("$root/scaffold/ckinit.php" --check "$work/vendor" 2>&1); then
+  echo "an unparseable package.json was accepted" >&2
+  exit 1
+fi
+grep -q 'cannot parse .*package.json' <<<"$out"
+
 # Behind an egress proxy the download goes through HTTPS_PROXY: a one-shot
 # listener records the runner's request line and hangs up.
 mkdir "$work/proxy-tmp"

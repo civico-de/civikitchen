@@ -11,6 +11,17 @@ namespace CiviKitchen\Ckconform;
  */
 final class DistPaths
 {
+    /** Where .civikitchen/vendor-assets.ts stages each package of package.json's civikitchen.vendor. */
+    public const VENDOR_DIR = 'dist/vendor';
+
+    /** An exact npm version, without a range operator. */
+    private const EXACT_VERSION = '/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/';
+
+    private const PACKAGE_NAME = '#^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$#';
+
+    /** Relative below the package, without `.` or `..` segments. */
+    private const VENDOR_FILE = '#^(?!/)(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9._@+/-]+$#';
+
     /** Paths which policy may never put into a release archive. */
     public const PROTECTED_PATHS = [
         'civikitchen.yaml',
@@ -140,6 +151,16 @@ final class DistPaths
                 $problems[] = "dist.build.outputs lists a path the archive leaves out: {$item}";
             }
         }
+        $manifest = $context->json('package.json');
+        $vendor = $manifest['civikitchen']['vendor'] ?? null;
+        if ($vendor !== null) {
+            $problems = [...$problems, ...self::vendorProblems($vendor, $manifest['dependencies'] ?? null, $excluded)];
+            if ($context->policyValue('dist_build_tool') !== 'bun') {
+                $problems[] = 'package.json civikitchen.vendor needs policy.dist.build.tool bun in civikitchen.yaml: CI and the release stage it in that build';
+            }
+        } elseif ($context->policyValue('dist_build_tool') !== null && self::listValue($context, 'dist_build_output') === []) {
+            $problems[] = 'policy.dist.build stages nothing: list outputs, or declare civikitchen.vendor in package.json';
+        }
         if ($context->policyValue('dist_build_tool') === 'bun') {
             $pin = $context->json('package.json')['packageManager'] ?? null;
             if (!is_string($pin) || preg_match('/^bun@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $pin) !== 1) {
@@ -155,13 +176,83 @@ final class DistPaths
     }
 
     /**
-     * Untracked build output the archive carries, from `policy.dist.build.outputs`.
+     * @param array{dirs: list<string>, files: list<string>} $excluded
+     * @return list<string>
+     */
+    private static function vendorProblems(mixed $vendor, mixed $dependencies, array $excluded): array
+    {
+        if (!is_array($vendor) || $vendor === [] || array_is_list($vendor)) {
+            return ['package.json civikitchen.vendor must map each npm package to the list of its files the extension serves'];
+        }
+        $problems = [];
+        foreach ($vendor as $package => $files) {
+            $package = (string) $package;
+            if (preg_match(self::PACKAGE_NAME, $package) !== 1) {
+                $problems[] = "package.json civikitchen.vendor names no npm package: {$package}";
+                continue;
+            }
+            $pin = is_array($dependencies) ? ($dependencies[$package] ?? null) : null;
+            // The staged copy carries no version; the exact pin is the only record of what ships.
+            if (!is_string($pin) || preg_match(self::EXACT_VERSION, $pin) !== 1) {
+                $problems[] = "package.json civikitchen.vendor package {$package} needs an exact version in dependencies";
+            }
+            if (!is_array($files) || $files === [] || !array_is_list($files)) {
+                $problems[] = "package.json civikitchen.vendor package {$package} needs a list of files";
+                continue;
+            }
+            $staged = ['LICENSE', 'THIRD-PARTY-LICENSES'];
+            foreach ($files as $file) {
+                if (!is_string($file) || preg_match(self::VENDOR_FILE, $file) !== 1) {
+                    $problems[] = "package.json civikitchen.vendor package {$package} lists an unsafe path: " . json_encode($file);
+                } else {
+                    $staged[] = $file;
+                }
+            }
+            foreach ($staged as $file) {
+                $path = self::VENDOR_DIR . "/{$package}/{$file}";
+                if (!self::ships($path, $excluded)) {
+                    $problems[] = "package.json civikitchen.vendor stages a path the archive leaves out: {$path}";
+                }
+            }
+        }
+        return $problems;
+    }
+
+    /**
+     * Every file the vendor-assets script writes for package.json's civikitchen.vendor.
+     *
+     * @return list<string>
+     */
+    private static function vendorFiles(Context $context): array
+    {
+        $vendor = $context->json('package.json')['civikitchen']['vendor'] ?? null;
+        if (!is_array($vendor) || array_is_list($vendor)) {
+            return [];
+        }
+        $paths = [];
+        foreach ($vendor as $package => $files) {
+            foreach ([...(is_array($files) ? $files : []), 'LICENSE', 'THIRD-PARTY-LICENSES'] as $file) {
+                if (is_string($file) && preg_match(self::VENDOR_FILE, $file) === 1) {
+                    $paths[] = self::VENDOR_DIR . "/{$package}/{$file}";
+                }
+            }
+        }
+        // A package may list its own LICENSE among the files it serves.
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * Untracked build output the archive carries: `policy.dist.build.outputs`, and
+     * each file the vendor-assets script stages for package.json's civikitchen.vendor.
      *
      * @return list<string>
      */
     public static function staged(Context $context): array
     {
-        return array_map(static fn (string $path): string => rtrim($path, '/'), self::listValue($context, 'dist_build_output'));
+        return [
+            ...array_map(static fn (string $path): string => rtrim($path, '/'), self::listValue($context, 'dist_build_output')),
+            ...self::vendorFiles($context),
+        ];
     }
 
     /**

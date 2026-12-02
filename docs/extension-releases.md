@@ -327,6 +327,57 @@ release), and core-upgrade runs no suite. The CI caller needs `bun: true` or
 CI fails. The GitLab pipeline has no Bun, so a release-only build works on
 GitHub only.
 
+### Browser libraries from npm
+
+A browser library the extension serves, such as a chart or diagram renderer,
+comes from npm with an exact pin instead of a committed copy or a CDN. Name
+the files the extension loads in package.json:
+
+```json
+"dependencies": {"mermaid": "11.17.2"},
+"civikitchen": {"vendor": {"mermaid": ["dist/mermaid.min.js"]}},
+"scripts": {"build": "bun .civikitchen/vendor-assets.ts"}
+```
+
+and declare the build in civikitchen.yaml; `outputs` may be left out when the
+vendor packages are all the build stages:
+
+```yaml
+policy:
+  dist:
+    build:
+      tool: bun
+```
+
+- Declaring civikitchen.vendor makes `.civikitchen/vendor-assets.ts` a managed
+  file that ckinit writes. Removing the declaration leaves the script; delete
+  both together.
+- The script copies each listed file from `node_modules/<package>/` to the
+  same path below `dist/vendor/<package>/`, with the package's license as
+  `LICENSE` and the licenses of its runtime dependencies, which a prebuilt
+  file may bundle, in `THIRD-PARTY-LICENSES`, each resolved as Node resolves
+  it. A dependency without a license
+  file is recorded by its package.json license field, with a note on stderr.
+- It stops when the pin is not exact, when node_modules holds another version
+  than the pin, when a listed file is missing, or when the package has no
+  license file. It checks every package before it writes any, so a failed
+  run leaves the earlier copies as they were.
+- Each listed file, `LICENSE` and `THIRD-PARTY-LICENSES` join the archive
+  like declared outputs, and the release stops when one is missing. Anything
+  else under dist/vendor/ stays out.
+  ckconform checks the exact pin in dependencies, the file paths, and that
+  dist.exclude leaves every staged file in the archive. dist/ belongs in
+  .gitignore.
+- The extension loads the staged path in development as in production, so run
+  the build after `bun install --frozen-lockfile`:
+
+  ```php
+  \Civi::resources()->addScriptFile(E::LONG_NAME, 'dist/vendor/mermaid/dist/mermaid.min.js');
+  ```
+
+- An extension's ckeslint leaves the managed script out; civikitchen tests it
+  under Node and Bun.
+
 ## The smoke test
 
 The archive is unzipped into a fresh CiviCRM in the standalone image and

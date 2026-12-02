@@ -152,7 +152,6 @@ final class DistPathsTest extends CheckTestCase
     {
         $builds = [
             "tool: npm\n      outputs:\n        - a.js\n",
-            "tool: bun\n",
             "tool: bun\n      outputs:\n        - a.js\n        - a.js\n",
         ];
         foreach ($builds as $build) {
@@ -164,6 +163,113 @@ final class DistPathsTest extends CheckTestCase
             }
             self::fail("the schema accepted: {$build}");
         }
+    }
+
+    public function testBuildThatStagesNothingIsRefused(): void
+    {
+        $files = $this->bunBuild([]);
+        $files['civikitchen.yaml'] = "version: 1\npolicy:\n  dist:\n    build:\n      tool: bun\n";
+        self::assertStringContainsString('policy.dist.build stages nothing', implode("\n", DistPaths::problems($this->repo($files))));
+    }
+
+    public function testDeclaredVendorPackagesAreStagedBesideTheOutputs(): void
+    {
+        $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js'], '@acme/widget' => ['dist/widget.js', 'LICENSE']]);
+        $files['civikitchen.yaml'] = str_replace("      tool: bun\n", "      tool: bun\n      outputs:\n        - ang/app.bundle.js\n", $files['civikitchen.yaml']);
+        $context = $this->repo($files);
+        self::assertSame([], DistPaths::problems($context));
+        self::assertSame([
+            'ang/app.bundle.js',
+            'dist/vendor/mermaid/dist/mermaid.min.js', 'dist/vendor/mermaid/LICENSE', 'dist/vendor/mermaid/THIRD-PARTY-LICENSES',
+            'dist/vendor/@acme/widget/dist/widget.js', 'dist/vendor/@acme/widget/LICENSE', 'dist/vendor/@acme/widget/THIRD-PARTY-LICENSES',
+        ], DistPaths::staged($context));
+    }
+
+    public function testVendorPackagesAloneAreEnoughToStage(): void
+    {
+        $context = $this->repo($this->vendorBuild(['mermaid' => ['dist/mermaid.min.js']]));
+        self::assertSame([], DistPaths::problems($context));
+        self::assertSame(['dist/vendor/mermaid/dist/mermaid.min.js', 'dist/vendor/mermaid/LICENSE', 'dist/vendor/mermaid/THIRD-PARTY-LICENSES'], DistPaths::staged($context));
+    }
+
+    public function testVendorPackageNeedsAnExactPinInDependencies(): void
+    {
+        foreach (['^11.17.2', '~11.17.2', 'latest', '11.x', null] as $pin) {
+            $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js']], $pin);
+            self::assertStringContainsString(
+                'civikitchen.vendor package mermaid needs an exact version in dependencies',
+                implode("\n", DistPaths::problems($this->repo($files))),
+                var_export($pin, true),
+            );
+        }
+        $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js']]);
+        $files['package.json'] = str_replace('"dependencies"', '"devDependencies"', $files['package.json']);
+        self::assertStringContainsString('needs an exact version in dependencies', implode("\n", DistPaths::problems($this->repo($files))));
+    }
+
+    public function testVendorFilesStayInsideThePackage(): void
+    {
+        foreach (['../../.env', '/etc/passwd', 'dist/../../x.js', './dist/a.js', 'dist a.js'] as $path) {
+            $problems = implode("\n", DistPaths::problems($this->repo($this->vendorBuild(['mermaid' => [$path]]))));
+            self::assertStringContainsString('package mermaid lists an unsafe path', $problems, $path);
+        }
+    }
+
+    public function testVendorDeclarationMustBeAPackageMap(): void
+    {
+        $shapes = ['[]' => 'must map each npm package', '["mermaid"]' => 'must map each npm package', '{"Not A Package": ["a.js"]}' => 'names no npm package',
+            '{"mermaid": []}' => 'package mermaid needs a list of files', '{"mermaid": "dist/a.js"}' => 'package mermaid needs a list of files'];
+        foreach ($shapes as $vendor => $expected) {
+            $files = $this->vendorBuild([]);
+            $files['package.json'] = '{"packageManager": "bun@1.4.0", "dependencies": {"mermaid": "11.17.2"}, "civikitchen": {"vendor": ' . $vendor . '}}';
+            self::assertStringContainsString($expected, implode("\n", DistPaths::problems($this->repo($files))), $vendor);
+        }
+    }
+
+    public function testVendorPackagesNeedTheBunBuild(): void
+    {
+        $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js']]);
+        unset($files['civikitchen.yaml']);
+        self::assertStringContainsString('needs policy.dist.build.tool bun', implode("\n", DistPaths::problems($this->repo($files))));
+    }
+
+    public function testVendorDirectoryTheArchiveLeavesOutIsRefused(): void
+    {
+        $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js']]);
+        $files['civikitchen.yaml'] = "version: 1\npolicy:\n  dist:\n    exclude:\n      - dist/vendor/\n    build:\n      tool: bun\n";
+        self::assertStringContainsString('stages a path the archive leaves out: dist/vendor/mermaid/dist/mermaid.min.js', implode("\n", DistPaths::problems($this->repo($files))));
+    }
+
+    public function testEachStagedVendorFileMustShip(): void
+    {
+        $files = $this->vendorBuild(['mermaid' => ['dist/mermaid.min.js', 'tests/fixture.js', 'dist/extra/a.js']]);
+        $files['civikitchen.yaml'] = "version: 1\npolicy:\n  dist:\n    exclude:\n      - dist/vendor/mermaid/dist/extra/\n    build:\n      tool: bun\n";
+        $problems = implode("\n", DistPaths::problems($this->repo($files)));
+        self::assertStringContainsString('leaves out: dist/vendor/mermaid/tests/fixture.js', $problems);
+        self::assertStringContainsString('leaves out: dist/vendor/mermaid/dist/extra/a.js', $problems);
+        self::assertStringNotContainsString('dist/mermaid.min.js', $problems);
+        self::assertStringNotContainsString('LICENSE', $problems);
+    }
+
+    /**
+     * @param array<string, list<string>> $vendor
+     * @return array<string, string>
+     */
+    private function vendorBuild(array $vendor, ?string $pin = '11.17.2'): array
+    {
+        $dependencies = [];
+        foreach (array_keys($vendor) as $package) {
+            if ($pin !== null) {
+                $dependencies[$package] = $package === 'mermaid' ? $pin : '2.1.0';
+            }
+        }
+        $manifest = ['packageManager' => 'bun@1.4.0', 'dependencies' => (object) $dependencies, 'civikitchen' => ['vendor' => (object) $vendor]];
+
+        return [
+            'civikitchen.yaml' => "version: 1\npolicy:\n  dist:\n    build:\n      tool: bun\n",
+            'package.json' => json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+            'bun.lock' => '{}',
+        ];
     }
 
     /**

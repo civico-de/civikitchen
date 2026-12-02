@@ -15,6 +15,9 @@ final class JavaScriptLintCommand implements Command
     private const IGNORED_PATTERNS = ['**/node_modules/**', '**/vendor/**', '**/dist/**', '**/build/**', '**/.civikitchen-siblings/**',
         '**/bower_components/**', '**/packages/**', '**/*.min.js', '**/*.bundle.js'];
 
+    /** ckinit's managed scripts: civikitchen tests them, and ckinit --check keeps them equal to the template. */
+    private const MANAGED_FILES = ['.civikitchen/vendor-assets.ts'];
+
     /** Path segments of core's vendored and test trees, skipped by --core. */
     private const CORE_SKIPPED_DIRECTORIES = ['node_modules', 'vendor', 'bower_components', 'packages', 'dist', 'build', 'extern', 'tests'];
 
@@ -71,7 +74,8 @@ final class JavaScriptLintCommand implements Command
             return $this->error('no info.xml here - run from the extension root.');
         }
         $repository = new Files($this->checkoutRoot, $this->runner);
-        $sourceFiles = $repository->source(['js', 'mjs', 'cjs', 'ts', 'tsx']);
+        $sourceFiles = array_values(array_filter($repository->source(['js', 'mjs', 'cjs', 'ts', 'tsx']),
+            static fn(string $file): bool => !in_array($file, self::MANAGED_FILES, true)));
         if ($paths === []) {
             if ($sourceFiles === []) {
                 echo "ckeslint: no JavaScript or TypeScript in this repo - nothing to lint.\n";
@@ -101,6 +105,9 @@ final class JavaScriptLintCommand implements Command
             }
         }
 
+        foreach (self::MANAGED_FILES as $file) {
+            $command = [...$command, '--ignore-pattern', $file];
+        }
         $extensionDirs = ['.', ...(glob('.civikitchen-siblings/*', GLOB_ONLYDIR) ?: [])];
         $catalogJson = $this->writeCatalog($catalog, $extensionDirs);
         $environment = $this->environment($toolchain, $catalogJson);

@@ -199,7 +199,7 @@ final class Policy
         }
         if (isset($policy['dist']['build'])) {
             $out['dist_build_tool'] = [$policy['dist']['build']['tool']];
-            foreach ($policy['dist']['build']['outputs'] as $path) $out['dist_build_output'][] = $path;
+            foreach ($policy['dist']['build']['outputs'] ?? [] as $path) $out['dist_build_output'][] = $path;
         }
         foreach ($policy['lifecycle']['log_ignore'] ?? [] as $item) $out['lifecycle_log_ignore'][] = $item['pattern'] . ' -- ' . $item['reason'];
         if (isset($policy['template_custom'])) $out['template_custom'] = [implode(',', $policy['template_custom']['paths']) . ' -- ' . $policy['template_custom']['reason']];

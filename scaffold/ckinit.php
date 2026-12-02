@@ -24,6 +24,7 @@ const MANAGED_FILES = [
   'renovate.json',
   'tests/e2e/lib.sh',
   '.civikitchen/strauss.php',
+  '.civikitchen/vendor-assets.ts',
 ];
 
 /**
@@ -83,6 +84,11 @@ const GITLAB_FILES = [
 /** Written only where composer.json declares extra.strauss. */
 const STRAUSS_FILES = [
   '.civikitchen/strauss.php',
+];
+
+/** Written only where package.json declares civikitchen.vendor. */
+const VENDOR_ASSET_FILES = [
+  '.civikitchen/vendor-assets.ts',
 ];
 
 /** The managed release caller and the reusable workflow it calls. */
@@ -309,6 +315,14 @@ if (!is_array($composer)) {
   exit(2);
 }
 $usesStrauss = isset($composer['extra']) && is_array($composer['extra']) && isset($composer['extra']['strauss']);
+$packagePath = $target . '/package.json';
+// Seeding leaves package.json alone, so its declaration counts in every mode.
+$package = is_file($packagePath) ? json_decode((string) file_get_contents($packagePath), TRUE) : [];
+if (!is_array($package)) {
+  fwrite(STDERR, "ckinit: cannot parse {$packagePath}\n");
+  exit(2);
+}
+$usesVendorAssets = isset($package['civikitchen']) && is_array($package['civikitchen']) && isset($package['civikitchen']['vendor']);
 
 // The Renovate preset, from the layered view so CK_DEFAULT_CONFIG can set it
 // organisation-wide; the repo file can still override.
@@ -336,7 +350,8 @@ foreach ($iterator as $item) {
   $inventory[] = $relative;
   if (($belowRoot && in_array($relative, ROOT_ONLY_FILES, TRUE)) || ($releasesNothing && $relative === RELEASE_CALLER)
     || in_array($relative, $onGitlab ? GITHUB_FILES : GITLAB_FILES, TRUE)
-    || (!$usesStrauss && in_array($relative, STRAUSS_FILES, TRUE))) {
+    || (!$usesStrauss && in_array($relative, STRAUSS_FILES, TRUE))
+    || (!$usesVendorAssets && in_array($relative, VENDOR_ASSET_FILES, TRUE))) {
     continue;
   }
   $rendered = str_replace(
