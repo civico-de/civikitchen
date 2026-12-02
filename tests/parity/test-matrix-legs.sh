@@ -114,6 +114,9 @@ upgrade_from='' matrix_upgrade=false
 # --- the wiring around the step -------------------------------------------------
 [ "$(value on workflow_call inputs matrix_playwright type)" = boolean ] || fail "matrix_playwright is not a boolean"
 [ "$(value on workflow_call inputs matrix_playwright default)" = false ] || fail "matrix_playwright is not off by default"
+[ "$(value on workflow_call inputs playwright_timeout_minutes default)" = 120 ] || fail "playwright_timeout_minutes does not default to 120"
+[ "$(value jobs playwright timeout-minutes)" = '${{ inputs.playwright_timeout_minutes }}' ] \
+  || fail "the browser job ignores playwright_timeout_minutes: $(value jobs playwright timeout-minutes)"
 [ "$(value jobs compat-images if)" = "\${{ inputs.matrix_images != '' || inputs.playwright || inputs.matrix_playwright || inputs.core_upgrade_from != '' || inputs.matrix_core_upgrade }}" ] \
   || fail "compat-images condition: $(value jobs compat-images if)"
 [ "$(value jobs compat-images outputs playwright_images)" = '${{ steps.parse.outputs.playwright_images }}' ] \

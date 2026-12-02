@@ -1112,6 +1112,7 @@ Node they run on:
 | `bun` | Uses Bun instead of npm for all of the above. Implies the install. Needs a committed bun.lock and a packageManager entry pinning the Bun version, which is the Bun the jobs use. |
 | `playwright` | Own job: boots the stack with an admin/admin demo user and runs npm run test:e2e in the repository's Playwright image (`ck playwright`), inside the app container's network, on image. Report and traces are uploaded on failure. |
 | `matrix_playwright` | Runs that job on every matrix_images entry as well. Needs playwright and matrix_images. |
+| `playwright_timeout_minutes` | Job limit of each browser leg in minutes. Default 120. |
 | `node_version` | Node for all of the above but the browser job, which runs on its Playwright image's Node. Default '24', the major the dev images ship. Still applies under bun. |
 
 Playwright keeps traces on failure, and traces can contain request data,

@@ -35,6 +35,7 @@ the gates check is in [Extension standards](extension-standards.md).
 | `image` | empty | Overrides the stack's image. Empty takes `:standalone-<minor>` of `policy.civicrm`, else the compose file's default; setting both is an error | [Repository policy](extension-standards.md#repository-policy-civikitchenyaml) |
 | `matrix_images`, `lifecycle`, `upgrade_from_last_release`, `schema_parity`, `core_upgrade_from`, `matrix_core_upgrade` | off | Compatibility jobs | [Compatibility](extension-standards.md#compatibility-test-the-range-you-claim) |
 | `npm_ci`, `js_tests`, `bun`, `playwright`, `matrix_playwright` | off | Frontend install, JS tests and the browser job | [Frontend](extension-standards.md#frontend-js-dependencies-js-tests-and-browser-tests) |
+| `playwright_timeout_minutes` | `120` | Job limit of each browser leg | [Frontend](extension-standards.md#frontend-js-dependencies-js-tests-and-browser-tests) |
 | `node_version` | `24` | Node for the frontend steps | [Frontend](extension-standards.md#frontend-js-dependencies-js-tests-and-browser-tests) |
 | `e2e`, `e2e_compose` | empty | Shell suites and extra compose files for them | [The shell e2e job](extension-standards.md#the-shell-e2e-job) |
 | `mutation` | off | ckmutate as its own job | [Mutation testing](extension-standards.md#mutation-testing) |

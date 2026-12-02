@@ -131,6 +131,12 @@ on:
           as well. Fails without playwright or with empty matrix_images.
         type: boolean
         default: false
+      playwright_timeout_minutes:
+        description: >-
+          Job limit in minutes of each browser leg, for a suite that needs
+          longer on the caller's runners.
+        type: number
+        default: 120
       e2e:
         description: >-
           Shell suites relative to working_directory, separated by spaces or
@@ -1559,7 +1565,7 @@ jobs:
     needs: [compat-images, key]
     if: ${{ inputs.playwright }}
     runs-on: ${{ inputs.runs_on || vars.CK_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.playwright_timeout_minutes }}
     # Legs show as `playwright (<image>)`; a `name:` expression would show
     # verbatim on the skipped job in every run without playwright.
     strategy:

@@ -14,6 +14,12 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Added
+
+- **`playwright_timeout_minutes` sets the browser job's limit.** The default
+  stays 120 minutes; a suite that runs longer on the caller's runners raises it
+  instead of being cancelled.
+
 ## [1.76.0] - 2026-12-02
 
 ### Added
