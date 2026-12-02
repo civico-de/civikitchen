@@ -49,6 +49,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - **cross-spawn 7.1.2 in the oxlint toolchain** (CVE-2026-137199). The copies
   of cross-spawn and engine.io in civicrm-buildkit's own `node_modules` stay
   as buildkit pins them, with scoped exceptions in `trivyignore.yaml`.
+- **minimatch 11.0.10 in the oxlint toolchain** (CVE-2026-140006), through
+  eslint 10.16.0 under eslint-plugin-no-unsanitized. ckeslint never calls the
+  affected `minimatch.escape()`.
 
 ## [1.75.1] - 2026-11-30
 

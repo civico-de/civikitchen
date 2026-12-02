@@ -38,6 +38,14 @@ status=0
 [ "$status" = 1 ] || fail "ckeslint should exit 1 on the fixture, got $status: $(cat "$work/ext.out")"
 compare "$(expected "$work/ext")" "$(reported "$work/ext.out" 'civikitchen\(api4-contract\)')" extension
 
+# no-unsanitized runs through oxlint's jsPlugins bridge on the toolchain's eslint,
+# which passes in silence when the plugin fails to load.
+printf '%s\n' 'export function render(el, userInput) {' '  el.innerHTML = userInput;' '}' > "$work/ext/js/unsafe.js"
+(cd "$work/ext" && git add js/unsafe.js && php "$root/toolbelt/bin/ckeslint" --format=unix js/unsafe.js) > "$work/unsafe.out" 2>&1 || true
+grep -q '^js/unsafe.js:2:.*no-unsanitized(property)' "$work/unsafe.out" \
+  || fail "no-unsanitized did not flag innerHTML: $(cat "$work/unsafe.out")"
+/bin/rm "$work/ext/js/unsafe.js"
+
 # Without the catalog the rule must not pass silently.
 status=0
 (cd "$work/ext" && env -u CIVIKITCHEN_API4_CATALOG "$root/toolbelt/oxlint/node_modules/.bin/oxlint" \
