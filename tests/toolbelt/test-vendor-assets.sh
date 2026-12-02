@@ -7,7 +7,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 script="$root/scaffold/template/extension/.civikitchen/vendor-assets.ts"
-work=$(mktemp -d)
+work=$(cd "$(mktemp -d)" && pwd -P)
 trap '/bin/rm -rf "$work"' EXIT
 
 fixture() {
@@ -69,6 +69,14 @@ grep -q 'note: inner 1.2.0 ships no license file' "$work/ok.log"
 grep -q 'staged @acme/widget 2.1.0 in dist/vendor/@acme/widget' "$work/ok.log"
 test "$(find "$staged" -type f | wc -l)" -eq 4
 
+# A tree in a parent directory resolves as Node finds it; ck playwright hides the
+# project's own node_modules and serves its image's tree from /node_modules.
+parent=$(fixture parent)
+mkdir "$parent/ext" && mv "$parent/.civikitchen" "$parent/package.json" "$parent/ext/" && mkdir "$parent/ext/node_modules"
+stage "$parent/ext" > "$work/parent.log" 2>&1 || { cat "$work/parent.log" >&2; exit 1; }
+cmp "$parent/ext/dist/vendor/@acme/widget/dist/widget.min.js" "$parent/node_modules/@acme/widget/dist/widget.min.js"
+grep -q '^shared 1.0.0 (MIT)$' "$parent/ext/dist/vendor/@acme/widget/THIRD-PARTY-LICENSES"
+
 # A range pin, an install that is not the pinned version, a file the package
 # lacks, a path leaving the package and a package without a license all stop the build.
 dir=$(fixture range)
@@ -104,7 +112,7 @@ refused "$dir" '@acme/widget 2.1.0 ships no license file to stage'
 
 dir=$(fixture uninstalled)
 /bin/rm -r "$dir/node_modules/@acme"
-refused "$dir" 'node_modules/@acme/widget/package.json is missing; run bun install --frozen-lockfile'
+refused "$dir" "@acme/widget, a dependency of $dir, is not installed; run bun install --frozen-lockfile"
 
 dir=$(fixture unresolved)
 /bin/rm -r "$dir/node_modules/@acme/widget/node_modules/shared" "$dir/node_modules/shared"

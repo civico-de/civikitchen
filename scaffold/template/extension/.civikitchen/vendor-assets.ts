@@ -54,14 +54,14 @@ function manifest(dir: string): Manifest {
   };
 }
 
-/** The nearest node_modules/<name> from a package up to the repository root, as Node resolves it. */
+/** The nearest node_modules/<name> from a directory up to /, as Node resolves it. */
 function resolvePackage(from: string, name: string): string {
   for (let dir = from; ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", name);
     if (existsSync(join(candidate, "package.json"))) {
       return candidate;
     }
-    if (dir === root || dirname(dir) === dir) {
+    if (dirname(dir) === dir) {
       fail(`${name}, a dependency of ${from}, is not installed; run bun install --frozen-lockfile`);
     }
   }
@@ -147,7 +147,7 @@ const staging: Staging[] = Object.entries(vendor).map(([name, files]) => {
   if (typeof pin !== "string" || !EXACT_VERSION.test(pin)) {
     fail(`${name} needs an exact version in package.json dependencies`);
   }
-  const source = join(root, "node_modules", name);
+  const source = resolvePackage(root, name);
   const installed = manifest(source);
   if (installed.version !== pin) {
     fail(

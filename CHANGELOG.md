@@ -14,6 +14,12 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- The managed `.civikitchen/vendor-assets.ts` finds packages in every parent directory, as Node
+  does, so `ck playwright bun run build` and the build in the `playwright` job of `extension-ci.yml`
+  find the image's tree. Run `ckinit` to update it.
+
 ## [1.77.1] - 2026-12-02
 
 ### Fixed
