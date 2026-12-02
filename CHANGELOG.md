@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.77.0] - 2026-12-02
+
 ### Added
 
 - **`playwright_timeout_minutes` sets the browser job's limit.** The default
@@ -3322,7 +3324,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.76.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.77.0...HEAD
+[1.77.0]: https://github.com/civico-de/civikitchen/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/civico-de/civikitchen/compare/v1.75.1...v1.76.0
 [1.75.1]: https://github.com/civico-de/civikitchen/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/civico-de/civikitchen/compare/v1.74.1...v1.75.0
