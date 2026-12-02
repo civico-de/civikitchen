@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.77.2] - 2026-12-02
+
 ### Fixed
 
 - The managed `.civikitchen/vendor-assets.ts` finds packages in every parent directory, as Node
@@ -3336,7 +3338,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.77.1...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.77.2...HEAD
+[1.77.2]: https://github.com/civico-de/civikitchen/compare/v1.77.1...v1.77.2
 [1.77.1]: https://github.com/civico-de/civikitchen/compare/v1.77.0...v1.77.1
 [1.77.0]: https://github.com/civico-de/civikitchen/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/civico-de/civikitchen/compare/v1.75.1...v1.76.0
