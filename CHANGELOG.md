@@ -54,6 +54,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - **minimatch 11.0.10 in the oxlint toolchain** (CVE-2026-140006), through
   eslint 10.16.0 under eslint-plugin-no-unsanitized. ckeslint never calls the
   affected `minimatch.escape()`.
+- **Scoped scan exceptions for node-tar in npm's own tree and ws in
+  civicrm-buildkit's.** npm 12.2.3, the newest npm, still bundles tar 7.5.22
+  (CVE-2026-140234 and 16 more, fixed in tar 8); npm uses it only to unpack
+  registry packages, whose install scripts the images run anyway. ws 8.21.0
+  (CVE-2026-140009) is reached only through hand-run karma.
 
 ## [1.75.1] - 2026-11-30
 
