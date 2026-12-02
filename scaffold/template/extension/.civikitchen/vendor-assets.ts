@@ -4,7 +4,16 @@
  * The build script runs it after the install: `bun .civikitchen/vendor-assets.ts`.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
@@ -26,7 +35,9 @@ function fail(message: string): never {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function manifest(dir: string): Manifest {
@@ -69,7 +80,10 @@ function dependencyTree(dir: string): [string, Manifest][] {
       }
     }
   }
-  return [...found].sort(([, left], [, right]) => left.name.localeCompare(right.name) || left.version.localeCompare(right.version));
+  return [...found].sort(
+    ([, left], [, right]) =>
+      left.name.localeCompare(right.name) || left.version.localeCompare(right.version),
+  );
 }
 
 function licenseFile(dir: string): string | undefined {
@@ -86,12 +100,20 @@ function thirdPartyLicenses(source: string, own: Manifest): string {
   const sections = dependencyTree(source).map(([dir, dependency]) => {
     const file = licenseFile(dir);
     if (file === undefined) {
-      console.error(`vendor-assets: note: ${dependency.name} ${dependency.version} ships no license file; recorded by its license field`);
+      console.error(
+        `vendor-assets: note: ${dependency.name} ${dependency.version} ships no license file; recorded by its license field`,
+      );
     }
-    const text = file === undefined ? `The package ships no license text; its package.json declares: ${dependency.license}` : readFileSync(file, "utf8");
+    const text =
+      file === undefined
+        ? `The package ships no license text; its package.json declares: ${dependency.license}`
+        : readFileSync(file, "utf8");
     return section(`${dependency.name} ${dependency.version} (${dependency.license})`, text);
   });
-  const body = sections.length === 0 ? "None: the package declares no runtime dependencies.\n" : sections.join("\n");
+  const body =
+    sections.length === 0
+      ? "None: the package declares no runtime dependencies.\n"
+      : sections.join("\n");
   return `Runtime dependencies of ${own.name} ${own.version}, which its files may bundle.\n\n${body}`;
 }
 
@@ -112,8 +134,14 @@ interface Staging {
 
 // Every package is checked and its licenses collected before anything is written.
 const staging: Staging[] = Object.entries(vendor).map(([name, files]) => {
-  if (!Array.isArray(files) || files.length === 0 || files.some((file) => typeof file !== "string" || !SAFE_FILE.test(file))) {
-    fail(`civikitchen.vendor.${name} must list files relative to the package; ckconform names the problem`);
+  if (
+    !Array.isArray(files) ||
+    files.length === 0 ||
+    files.some((file) => typeof file !== "string" || !SAFE_FILE.test(file))
+  ) {
+    fail(
+      `civikitchen.vendor.${name} must list files relative to the package; ckconform names the problem`,
+    );
   }
   const pin = pins[name];
   if (typeof pin !== "string" || !EXACT_VERSION.test(pin)) {
@@ -122,17 +150,28 @@ const staging: Staging[] = Object.entries(vendor).map(([name, files]) => {
   const source = join(root, "node_modules", name);
   const installed = manifest(source);
   if (installed.version !== pin) {
-    fail(`node_modules holds ${name} ${installed.version}, package.json pins ${pin}; run bun install --frozen-lockfile`);
+    fail(
+      `node_modules holds ${name} ${installed.version}, package.json pins ${pin}; run bun install --frozen-lockfile`,
+    );
   }
   const license = licenseFile(source);
   if (license === undefined) {
     fail(`${name} ${pin} ships no license file to stage`);
   }
-  const missing = (files as string[]).find((file) => !existsSync(join(source, file)) || !statSync(join(source, file)).isFile());
+  const missing = (files as string[]).find(
+    (file) => !existsSync(join(source, file)) || !statSync(join(source, file)).isFile(),
+  );
   if (missing !== undefined) {
     fail(`${name} ${pin} has no file ${missing}`);
   }
-  return { name, pin, source, files: files as string[], license, thirdParty: thirdPartyLicenses(source, installed) };
+  return {
+    name,
+    pin,
+    source,
+    files: files as string[],
+    license,
+    thirdParty: thirdPartyLicenses(source, installed),
+  };
 });
 
 for (const { name, pin, source, files, license, thirdParty } of staging) {

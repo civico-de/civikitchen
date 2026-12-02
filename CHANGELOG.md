@@ -14,6 +14,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- The managed `.civikitchen/vendor-assets.ts` passes `ckfmt --check`; written as before, it failed the format check of every extension that declares `civikitchen.vendor`. Run `ckinit` to update it.
+
 ## [1.77.0] - 2026-12-02
 
 ### Added

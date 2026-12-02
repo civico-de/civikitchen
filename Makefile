@@ -23,6 +23,7 @@ SHARED_PHP_COVERAGE := $(CACHE)/shared-php-coverage.xml
 SHARED_PHP_COVERAGE_MIN := 74
 VENDOR_STAMP := vendor/.civikitchen-installed
 OXLINT_STAMP := toolbelt/oxlint/node_modules/.civikitchen-installed
+OXFMT_STAMP := toolbelt/oxfmt/node_modules/.civikitchen-installed
 
 # The pinned release is in the path, so a catalog bump invalidates the cached tree.
 CORE_VERSION := $(shell php -r 'require "toolbelt/ckconform/src/HookCatalog.php"; echo CiviKitchen\Ckconform\HookCatalog::CORE_VERSION;')
@@ -117,7 +118,7 @@ help: ## Show this help
 
 # --- the fast loop -----------------------------------------------------------
 
-test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-scanned test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
+test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-scanned test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
 
 test-shared-php-coverage: $(PHPUNIT) $(VENDOR_STAMP) ## Shared PHP unit tests and measured line-coverage floor
 	if command -v phpdbg >/dev/null 2>&1; then \
@@ -247,6 +248,9 @@ test-vendor-assets: | $(NODE) ## The managed vendor-assets.ts stages package.jso
 
 # The APIv4 contract rule reaches oxlint through its alpha jsPlugins bridge;
 # only a run through the pinned toolchain proves the rule still fires.
+test-template-format: $(OXFMT_STAMP) ## The template's JS and TS pass ckfmt's oxfmt baseline, which extensions are checked against
+	bash tests/toolbelt/test-template-format.sh
+
 test-ckeslint: $(OXLINT_STAMP) $(VENDOR_STAMP) ## ckeslint: APIv4 contract rule and --core over fixtures
 	bash tests/toolbelt/test-ckeslint.sh
 
@@ -487,6 +491,10 @@ $(OXLINT_STAMP): toolbelt/oxlint/package.json toolbelt/oxlint/package-lock.json 
 	npm ci --prefix toolbelt/oxlint --no-audit --no-fund --loglevel=error
 	@touch $(OXLINT_STAMP)
 
+$(OXFMT_STAMP): toolbelt/oxfmt/package.json toolbelt/oxfmt/package-lock.json | $(NODE)
+	npm ci --prefix toolbelt/oxfmt --no-audit --no-fund --loglevel=error
+	@touch $(OXFMT_STAMP)
+
 $(VENDOR_STAMP): composer.json composer.lock toolbelt/phpstan/composer.json | $(COMPOSER)
 	composer install --no-interaction --no-progress
 	@touch $(VENDOR_STAMP)
@@ -494,7 +502,7 @@ $(VENDOR_STAMP): composer.json composer.lock toolbelt/phpstan/composer.json | $(
 release-image-paths: $(VENDOR_STAMP) ## Print build-dev-images.yml's push trigger paths (read by scripts/release.sh)
 	@php scripts/image-trigger-paths.php
 
-tools: $(PHPUNIT) $(MAGO) $(ACTIONLINT) $(SHELLCHECK) $(COMPOSER) $(UVX) $(NODE) $(VENDOR_STAMP) $(OXLINT_STAMP) ## Pre-fetch the pinned tools and the composer root
+tools: $(PHPUNIT) $(MAGO) $(ACTIONLINT) $(SHELLCHECK) $(COMPOSER) $(UVX) $(NODE) $(VENDOR_STAMP) $(OXLINT_STAMP) $(OXFMT_STAMP) ## Pre-fetch the pinned tools and the composer root
 
 $(SHELLCHECK):
 	@mkdir -p $(CACHE)
