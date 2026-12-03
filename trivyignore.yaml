@@ -79,6 +79,24 @@ vulnerabilities:
       node-tar in npm's bundled tree; same reasoning and deletion as CVE-2026-140234.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-140230
+    paths:
+      - "usr/lib/node_modules/npm/**"
+    statement: >-
+      node-tar out-of-memory on a crafted symlink linkpath (fixed in tar 8.0.0);
+      the worst case is a killed npm install in a dev container. Same reasoning
+      and deletion as CVE-2026-140234.
+    expired_at: 2027-01-31
+
+  - id: CVE-2026-140231
+    paths:
+      - "usr/lib/node_modules/npm/**"
+    statement: >-
+      node-tar unbounded memory while decompressing (fixed in tar 8.0.0); the
+      worst case is a killed npm install in a dev container. Same reasoning and
+      deletion as CVE-2026-140234.
+    expired_at: 2027-01-31
+
   - id: CVE-2026-140239
     paths:
       - "usr/lib/node_modules/npm/**"

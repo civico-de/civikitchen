@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- **Scoped scan exceptions for two more node-tar advisories in npm's own
+  tree.** CVE-2026-140230 and CVE-2026-140231 (fixed in tar 8.0.0) failed the
+  image scan; npm 12.2.3 still bundles tar 7.5.22. Both are memory exhaustion
+  during `npm install` in a dev container.
+
 ## [1.77.2] - 2026-12-02
 
 ### Fixed
