@@ -78,6 +78,10 @@ foreach (array_filter(explode("\0", (string) stream_get_contents(STDIN)), 'strle
         exit(1);
     }
     $parsers[$kind]->parse($file, $source, $pot);
+    // A managed message template carries Smarty text, translated through {ts} at send time.
+    if ($kind === 'managed' && str_contains($source, '{ts')) {
+        $parsers['smarty']->parse($file, $source, $pot);
+    }
 }
 
 echo "msgid \"\"\nmsgstr \"\"\n",

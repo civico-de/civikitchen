@@ -33,6 +33,14 @@ cat > "$ext/managed/Menu.mgd.php" <<'PHP'
 use CRM_Greeter_ExtensionUtil as E;
 return [['name' => 'n', 'entity' => 'Navigation', 'params' => ['values' => ['label' => E::ts('Greetings')]]]];
 PHP
+cat > "$ext/managed/Mail.mgd.php" <<'PHP'
+<?php
+return [['name' => 'm', 'entity' => 'MessageTemplate', 'params' => ['values' => [
+  'msg_html' => <<<'TPL'
+    {crmScope extensionKey='greeter'}<p>{ts}Dear member{/ts}</p>{/crmScope}
+    TPL,
+]]]];
+PHP
 cat > "$ext/ang/afformGreeter.aff.html" <<'HTML'
 <af-form ctrl="afform">
   <p>{{:: ts('Say hello') }}</p>
@@ -82,7 +90,7 @@ run 0 update de_DE
 run 1 check
 has "untranslated:"
 for s in "Hello %1" "Wrapped over lines" "Greetings" "Say hello" "Open" "[menu] Open" "100% done" \
-    "%count file" "Umlaut path"; do
+    "%count file" "Umlaut path" "Dear member"; do
   has "    $s"
 done
 # Only ts() counts in a layout, and nothing from tests, vendor/ or a nested extension.
@@ -126,6 +134,9 @@ msgstr[1] "${3-%count Dateien}"
 
 msgid "Umlaut path"
 msgstr "Umlaut-Pfad"
+
+msgid "Dear member"
+msgstr "Liebes Mitglied"
 PO
 }
 
@@ -134,7 +145,7 @@ run 1 check
 has "does not match"
 run 0 update de_DE
 run 0 check
-has "complete: 9 strings"
+has "complete: 10 strings"
 hasnt "placeholders differ"
 
 write_po "Hallo"
@@ -181,7 +192,7 @@ has "in no source"
 has "    Open"
 run 0 update de_DE
 run 0 check
-has "complete: 8 strings"
+has "complete: 9 strings"
 
 rm "$mo"
 run 1 check
