@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.77.3] - 2026-12-04
+
 ### Fixed
 
 - **extension-ci.yml installs dependencies that are pinned by `release:`.** Up to
@@ -23,7 +25,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
   again under `sibling_repo`. Every job that boots a stack now downloads and
   verifies them first, using the App token. A key that is mounted through
   `sibling_repo` is not downloaded. Remove the duplicate `sibling_repo` entries
-  and keep the repositories in `composer_app_repositories`.
+  and keep the repositories in `composer_app_repositories`. The
+  private-dependency steps now run in every job that boots a stack, so the
+  App secrets without `composer_app_repositories` fail those jobs too.
 
 - **Scoped scan exceptions for two more node-tar advisories in npm's own
   tree.** CVE-2026-140230 and CVE-2026-140231 (fixed in tar 8.0.0) failed the
@@ -3354,7 +3358,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.77.2...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.77.3...HEAD
+[1.77.3]: https://github.com/civico-de/civikitchen/compare/v1.77.2...v1.77.3
 [1.77.2]: https://github.com/civico-de/civikitchen/compare/v1.77.1...v1.77.2
 [1.77.1]: https://github.com/civico-de/civikitchen/compare/v1.77.0...v1.77.1
 [1.77.0]: https://github.com/civico-de/civikitchen/compare/v1.76.0...v1.77.0
