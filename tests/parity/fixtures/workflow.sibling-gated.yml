@@ -1,0 +1,21 @@
+# `gated` runs the private-dependency steps only when an input asks for them.
+name: fixture
+
+on: workflow_call
+
+jobs:
+  gated:
+    runs-on: ${{ inputs.runs_on || 'ubuntu-latest' }}
+    env:
+      COMPOSE_PROJECT_NAME: ck-${{ github.run_id }}-gated
+    steps:
+      - id: deps
+        if: ${{ inputs.sibling_repo != '' }}
+        uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
+        with:
+          node_version: '22'
+      - uses: ./.civikitchen-siblings/ci/.github/actions/stack-up
+        with:
+          overrides: ${{ steps.deps.outputs.sibling_override }}
+      - if: ${{ always() }}
+        uses: ./.civikitchen-siblings/ci/.github/actions/stack-down

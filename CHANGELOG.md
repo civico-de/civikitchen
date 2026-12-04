@@ -16,6 +16,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Fixed
 
+- **extension-ci.yml installs dependencies that are pinned by `release:`.** Up to
+  now only the release smoke test downloaded the archives that
+  `policy.extension_sources` pins by release, asset and SHA-256. A CI boot
+  failed with "has to be staged", so a caller listed the same repositories
+  again under `sibling_repo`. Every job that boots a stack now downloads and
+  verifies them first, using the App token. A key that is mounted through
+  `sibling_repo` is not downloaded. Remove the duplicate `sibling_repo` entries
+  and keep the repositories in `composer_app_repositories`.
+
 - **Scoped scan exceptions for two more node-tar advisories in npm's own
   tree.** CVE-2026-140230 and CVE-2026-140231 (fixed in tar 8.0.0) failed the
   image scan; npm 12.2.3 still bundles tar 7.5.22. Both are memory exhaustion

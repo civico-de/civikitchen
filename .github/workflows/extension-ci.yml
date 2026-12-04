@@ -665,10 +665,9 @@ jobs:
         run: bun run build
 
       # Before the boot as well: enabling the extension needs its autoloader and
-      # the siblings it requires.
+      # the siblings it requires. Ungated: the release pins it stages are read at run time.
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' || (inputs.policy_defaults || vars.CK_POLICY_DEFAULTS) != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}
@@ -830,20 +829,6 @@ jobs:
             packages
           path: .civikitchen-siblings/ci
 
-      - name: Private dependencies
-        id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
-        uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
-        with:
-          node_version: ${{ inputs.node_version }}
-          sibling_repo: ${{ inputs.sibling_repo }}
-          composer_install: ${{ inputs.composer_install }}
-          composer_app_repositories: ${{ inputs.composer_app_repositories }}
-          app_id: ${{ secrets.composer_app_id }}
-          app_private_key: ${{ secrets.composer_app_private_key }}
-          ext_key: ${{ needs.key.outputs.key }}
-          working_directory: ${{ inputs.working_directory }}
-
       # Newest tag reachable from this commit. No tag, or a tag without the
       # compose file, fails the job instead of skipping it.
       - name: Resolve the previous release
@@ -863,13 +848,28 @@ jobs:
             echo "head=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Private dependencies
+        id: deps
+        uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
+        with:
+          node_version: ${{ inputs.node_version }}
+          sibling_repo: ${{ inputs.sibling_repo }}
+          composer_install: ${{ inputs.composer_install }}
+          composer_app_repositories: ${{ inputs.composer_app_repositories }}
+          app_id: ${{ secrets.composer_app_id }}
+          app_private_key: ${{ secrets.composer_app_private_key }}
+          ext_key: ${{ needs.key.outputs.key }}
+          working_directory: ${{ inputs.working_directory }}
+          # The previous release boots with its own pins.
+          pin_refs: ${{ steps.prev.outputs.prev }}
+
       - name: Check the previous release into the mount
         # vendor/ is untracked and belongs to the tree just left; the boot below reinstalls it.
         run: git checkout --force --detach "$PREV" && git clean -ffdxq -- vendor
         env:
           PREV: ${{ steps.prev.outputs.prev }}
 
-      # The github-oauth config the step above wrote is global to the runner, so
+      # The github-oauth config the private-dependency steps wrote is global to the runner, so
       # no second token is minted here. Same after the move back to HEAD.
       - name: Composer install for the previous release
         if: ${{ inputs.composer_install }}
@@ -972,20 +972,6 @@ jobs:
             packages
           path: .civikitchen-siblings/ci
 
-      - name: Private dependencies
-        id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
-        uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
-        with:
-          node_version: ${{ inputs.node_version }}
-          sibling_repo: ${{ inputs.sibling_repo }}
-          composer_install: ${{ inputs.composer_install }}
-          composer_app_repositories: ${{ inputs.composer_app_repositories }}
-          app_id: ${{ secrets.composer_app_id }}
-          app_private_key: ${{ secrets.composer_app_private_key }}
-          ext_key: ${{ needs.key.outputs.key }}
-          working_directory: ${{ inputs.working_directory }}
-
       # No declared tables, no release tag or a tag without the compose file:
       # skip with a log line, before any boot.
       - name: Decide whether there is anything to compare
@@ -1021,6 +1007,21 @@ jobs:
             # resolved before anything moves HEAD.
             echo "head=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Private dependencies
+        id: deps
+        uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
+        with:
+          node_version: ${{ inputs.node_version }}
+          sibling_repo: ${{ inputs.sibling_repo }}
+          composer_install: ${{ inputs.composer_install }}
+          composer_app_repositories: ${{ inputs.composer_app_repositories }}
+          app_id: ${{ secrets.composer_app_id }}
+          app_private_key: ${{ secrets.composer_app_private_key }}
+          ext_key: ${{ needs.key.outputs.key }}
+          working_directory: ${{ inputs.working_directory }}
+          # The previous release boots with its own pins.
+          pin_refs: ${{ steps.gate.outputs.prev }}
 
       # --- B: the last release, upgraded to HEAD ---------------------------
       - name: Check the previous release into the mount
@@ -1162,7 +1163,6 @@ jobs:
 
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}
@@ -1254,7 +1254,6 @@ jobs:
 
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}
@@ -1506,7 +1505,6 @@ jobs:
 
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}
@@ -1611,7 +1609,6 @@ jobs:
 
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}
@@ -1824,7 +1821,6 @@ jobs:
 
       - name: Private dependencies
         id: deps
-        if: ${{ inputs.composer_install || inputs.sibling_repo != '' }}
         uses: ./.civikitchen-siblings/ci/.github/actions/private-deps
         with:
           node_version: ${{ inputs.node_version }}

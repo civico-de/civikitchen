@@ -415,9 +415,11 @@ The runner downloads and verifies the archive; the container gets only the
 verified bytes, never the App token. List the dependency's repository in
 composer_app_repositories, or the download returns 404.
 
-Outside the release workflow, the archive comes from `CK_DEP_ARCHIVE_DIR`
-([configuration](configuration.md)). In a dev stack you normally mount the
-dependency instead, and no pin is consulted.
+extension-ci.yml stages the same archives before each boot
+([Release pins](extension-standards.md#release-pins)), so CI and the smoke
+test install one release. Elsewhere the archive comes from
+`CK_DEP_ARCHIVE_DIR` ([configuration](configuration.md)). In a dev stack you
+normally mount the dependency instead, and no pin is consulted.
 
 ## A mirror an extension directory reads
 

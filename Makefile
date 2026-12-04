@@ -118,7 +118,7 @@ help: ## Show this help
 
 # --- the fast loop -----------------------------------------------------------
 
-test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-scanned test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
+test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-scanned test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-stage-releases test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
 
 test-shared-php-coverage: $(PHPUNIT) $(VENDOR_STAMP) ## Shared PHP unit tests and measured line-coverage floor
 	if command -v phpdbg >/dev/null 2>&1; then \
@@ -323,6 +323,9 @@ test-sibling-vendor: ## Siblings with runtime packages get vendor/ built before 
 
 test-sibling-build: $(VENDOR_STAMP) ## Siblings declaring policy.dist.build get built before the mount
 	bash tests/parity/test-sibling-build.sh
+
+test-stage-releases: $(VENDOR_STAMP) ## policy.extension_sources release pins are staged and verified before the boot
+	bash tests/parity/test-stage-releases.sh
 
 test-database-matrix: $(VENDOR_STAMP) ## Supported database images gate standalone promotion and bound policy.database
 	bash tests/parity/test-database-matrix.sh

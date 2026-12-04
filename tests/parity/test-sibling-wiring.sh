@@ -47,4 +47,11 @@ for job in wired leak late; do
   grep -q "'$job'" <<<"$out" && fail "checker flagged job '$job', whose stack-up layers the override"
 done
 
+# A booting job that skips the private-deps steps on its inputs never stages the
+# release pins its civikitchen.yaml declares.
+out=$(php "$CHECK" tests/parity/fixtures/workflow.sibling-gated.yml 2>&1) \
+  && fail "checker passed a booting job whose private-deps step is gated by if:"
+grep -q "'gated' gates the private-dependency steps with if:" <<<"$out" \
+  || fail "checker did not name job 'gated' (got: $out)"
+
 echo "sibling wiring suite OK"

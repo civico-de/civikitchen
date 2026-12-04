@@ -1290,7 +1290,11 @@ private. Two opt-in inputs and one optional pair of secrets cover that:
 | `composer_install` | `composer install --no-interaction --no-progress` on the runner, before the stack boots. |
 | `sibling_repo` | Comma- or newline-separated owner/repo list of further extensions, each optionally pinned as owner/repo@ref. Each is checked out to `.civikitchen-siblings/<key>`, gets its vendor/ and its declared release build, and is bind-mounted read-only and enabled, left to right, before this extension. |
 | `composer_app_repositories` | Comma- or newline-separated repository names within the caller's owner. Required with the App secrets; scopes the token to exactly these repos. |
-| `composer_app_id`, `composer_app_private_key` (secrets) | A GitHub App with contents: read on the private dependency repos. The workflow mints a short-lived token from it for the composer install and the sibling checkout. |
+| `composer_app_id`, `composer_app_private_key` (secrets) | A GitHub App with contents: read on the private dependency repos. The workflow mints a short-lived token from it for the composer install, the sibling checkout and the release pins. |
+
+A required extension pinned by `release:` under `policy.extension_sources`
+needs no input: every job that boots a stack downloads that release archive
+(see [Release pins](#release-pins)).
 
 ### composer_install
 
@@ -1342,6 +1346,25 @@ empty:
 | `CK_SIBLING_KEY` | The extension key alone, for an enable list or a mount target. |
 | `CK_SIBLING_OVERRIDE` | A compose override that bind-mounts the sibling read-only; add it with a second -f on your up. It only mounts, so CIVIKITCHEN_ENABLE_EXTENSIONS stays yours. |
 
+### Release pins
+
+A required extension that only a credential reaches is pinned once, in
+civikitchen.yaml, by release, asset and SHA-256
+([A dependency only a credential can reach](extension-releases.md#a-dependency-only-a-credential-can-reach)).
+Before each boot the workflow downloads the archives that the extension and its
+siblings pin this way, checks them against the digest and hands them to the
+stack. The stack installs them as it would install from the registry. CI then
+tests against the same release that the release smoke test installs. List each
+repository in composer_app_repositories.
+
+A key that is also mounted through sibling_repo is not downloaded: the mount
+takes its place, for an extension that is tested against an unreleased
+sibling. The upgrade and schema-parity jobs also download the pins of the
+release they boot first. An extension that the CI compose file mounts itself,
+such as a base extension in a monorepo, has its pins ignored. Pin its private
+dependency in this extension's civikitchen.yaml: those pins apply to every
+mounted extension.
+
 ### Caller example
 
 ```yaml
@@ -1386,9 +1409,9 @@ cannot use the token and fails with "repository not found".
 
 ### Which jobs use them
 
-Both inputs apply to every job that boots a stack: ci, matrix_images,
-mutation, upgrade_from_last_release, schema_parity, core_upgrade_from,
-playwright and e2e. The two jobs that move the working tree between commits re-run
+Both inputs, and the release pins, apply to every job that boots a stack: ci,
+matrix_images, mutation, upgrade_from_last_release, schema_parity,
+core_upgrade_from, playwright and e2e. The two jobs that move the working tree between commits re-run
 the install after each move.
 
 composer.lock must be committed. The install runs on the runner's PHP and

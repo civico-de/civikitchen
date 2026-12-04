@@ -1,7 +1,8 @@
 name: CiviKitchen private dependencies
 description: >-
   Sibling extension checkouts with their vendor/ and declared release builds,
-  the organisation policy defaults and the runner composer install —
+  the release archives policy.extension_sources pins, the organisation policy
+  defaults and the runner composer install —
   everything a stack boot needs before it starts. Writes the compose override
   that mounts and enables the siblings (output `sibling_override`); layer it
   with a second -f on `up`.
@@ -35,6 +36,11 @@ inputs:
       Node a sibling's declared release build runs its binaries on. Required
       only when a sibling declares policy.dist.build.
     default: ''
+  pin_refs:
+    description: >-
+      Space-separated Git refs whose civikitchen.yaml release pins are staged
+      besides the checked-out one's, for a job that boots another commit.
+    default: ''
   ext_key:
     description: >-
       This extension's key — the last entry of the enable list, and the
@@ -51,8 +57,9 @@ outputs:
     value: ${{ steps.siblings.outputs.paths }}
   sibling_override:
     description: >-
-      Path of the compose override that mounts and enables the siblings, or
-      empty when no sibling was configured. Layer it with a second -f on `up`.
+      Path of the compose override that mounts and enables the siblings and
+      mounts the staged release pins, or empty when there is neither. Layer it
+      with a second -f on `up`.
     value: ${{ steps.override.outputs.file }}
 
 runs:
@@ -150,6 +157,21 @@ runs:
         fi
         ${{ github.action_path }}/install-sibling-vendor.sh
 
+    # The token stays on the runner; the container gets only the verified archives.
+    - name: Stage the pinned dependency releases
+      id: releases
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+        CK_DEPS: ${{ runner.temp }}/civikitchen-deps
+        CK_WORKING_DIRECTORY: ${{ inputs.working_directory }}
+        CK_SIBLING_DIRS: ${{ steps.siblings.outputs.paths }}
+        CK_EXT_KEY: ${{ inputs.ext_key }}
+        CK_PIN_REFS: ${{ inputs.pin_refs }}
+        # The policy parser's own install; anonymous GitHub downloads hit the shared-IP quota.
+        COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ steps.app.outputs.token || github.token }}"}}'
+      run: ${{ github.action_path }}/stage-releases.sh
+
     # Under the dot directory too; ckconform reads it through the extension's mount.
     - name: Check out the organisation policy defaults
       if: ${{ inputs.policy_defaults != '' }}
@@ -163,13 +185,14 @@ runs:
     # `volumes` merges by container path (appends); `environment` merges per
     # key (replaces), so the enable list is written in full, siblings first in
     # input order. Absolute paths: compose resolves relative ones against .docker/.
-    - name: Compose override — mount and enable the siblings
+    - name: Compose override — mount and enable the siblings, mount the staged releases
       id: override
-      if: ${{ inputs.sibling_repo != '' }}
+      if: ${{ inputs.sibling_repo != '' || steps.releases.outputs.dir != '' }}
       shell: bash
       env:
         CK_SIBLING_DIRS: ${{ steps.siblings.outputs.paths }}
         CK_EXT_KEY: ${{ inputs.ext_key }}
+        CK_DEPS: ${{ steps.releases.outputs.dir }}
       run: |
         set -euo pipefail
         mounts=""
@@ -181,17 +204,25 @@ runs:
           mounts="$mounts      - $GITHUB_WORKSPACE/$dir:/var/www/html/ext/$sibling_key:ro"$'\n'
           keys="${keys:+$keys,}$sibling_key"
         done
+        environment=""
+        if [ -n "$CK_DEPS" ]; then
+          mounts="$mounts      - $CK_DEPS:/ck-deps:ro"$'\n'
+          environment="$environment      CK_DEP_ARCHIVE_DIR: /ck-deps"$'\n'
+        fi
+        # Without an ext_key the caller owns the enable list; a partial one would replace it.
+        if [ -n "$keys" ] && [ -n "$CK_EXT_KEY" ]; then
+          environment="$environment      CIVIKITCHEN_ENABLE_EXTENSIONS: \"$keys,$CK_EXT_KEY\""$'\n'
+          environment="$environment      CIVIKITCHEN_EXTENSION_UNDER_TEST: \"$CK_EXT_KEY\""$'\n'
+        fi
         override="$RUNNER_TEMP/civikitchen-sibling-override.yml"
         {
           echo "services:"
           echo "  app:"
           echo "    volumes:"
           printf '%s' "$mounts"
-          # Without an ext_key the caller owns the enable list; a partial one would replace it.
-          if [ -n "$CK_EXT_KEY" ]; then
+          if [ -n "$environment" ]; then
             echo "    environment:"
-            echo "      CIVIKITCHEN_ENABLE_EXTENSIONS: \"$keys,$CK_EXT_KEY\""
-            echo "      CIVIKITCHEN_EXTENSION_UNDER_TEST: \"$CK_EXT_KEY\""
+            printf '%s' "$environment"
           fi
         } > "$override"
         echo "file=$override" >> "$GITHUB_OUTPUT"

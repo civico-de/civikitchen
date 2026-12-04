@@ -359,15 +359,7 @@ jobs:
           CK_DEPS: ${{ runner.temp }}/ckrelease-deps
         run: |
           set -euo pipefail
-          mkdir -p "$CK_DEPS"
-          while read -r key repo tag asset digest _; do
-            [ -n "$key" ] || continue
-            gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$CK_DEPS" \
-              || { echo "could not download $asset from $repo $tag — for a private repository the app has to be installed on it and listed in composer_app_repositories" >&2; exit 1; }
-            printf '%s  %s\n' "$digest" "$CK_DEPS/$asset" | sha256sum --check --status \
-              || { echo "checksum mismatch for the pinned $key release $tag" >&2; exit 1; }
-            echo "staged $key from $repo $tag"
-          done < "$RUNNER_TEMP/release-pins.txt"
+          "$GITHUB_WORKSPACE"/.civikitchen-ci/.github/actions/private-deps/stage-releases.sh "$RUNNER_TEMP/release-pins.txt"
 
       - name: Bundle locked production dependencies
         if: ${{ inputs.composer_install }}

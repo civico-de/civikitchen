@@ -82,6 +82,13 @@ foreach ($files as $file) {
         if (!$usesPrivateDeps) {
             $problems[] = "$file: job '$job' boots a stack without the private-dependency steps";
         }
+        // The release pins it stages are read from civikitchen.yaml at run time,
+        // so no expression over the inputs can know whether the step is needed.
+        foreach (ck_action_steps($definition, 'private-deps') as $step) {
+            if (array_key_exists('if', $step)) {
+                $problems[] = "$file: job '$job' gates the private-dependency steps with if:";
+            }
+        }
         // A stack-up step takes the override among its `overrides`; a raw boot
         // layers it itself. Later raw `up`s reuse the stack-up's file list.
         $stackUps = ck_action_steps($definition, 'stack-up');
