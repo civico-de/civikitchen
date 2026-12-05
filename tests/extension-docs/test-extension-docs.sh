@@ -131,6 +131,16 @@ build "$work/nested" "$work/ne" en >/dev/null 2>&1 || fail "the nested fixture d
 nav=$(grep -o -E '^ *(Question|faq|Installation|Rights|Elsewhere|Odd) *$' "$work/ne/index.html" | tr -d ' ' | awk '!seen[$0]++' | tr '\n' ' ')
 [ "$nav" = "faq Question Installation Rights Elsewhere Odd " ] || fail "nested nav is '$nav'"
 
+# A section index is the parent link, with only its other pages in the submenu.
+php -r '
+    $doc = new DOMDocument();
+    $doc->loadHTMLFile($argv[1], LIBXML_NOERROR | LIBXML_NOWARNING);
+    $nav = new DOMXPath($doc);
+    $parent = "//li[div/a[@href=\"./setup/\" and normalize-space()=\"Installation\"]]";
+    exit($nav->evaluate("count($parent/nav/ul/li)") == 1
+        && $nav->evaluate("count($parent/nav/ul/li/a[normalize-space()=\"Rights\"])") == 1 ? 0 : 1);
+' "$work/ne/index.html" || fail "the section index is not the parent of its child pages"
+
 printf '# Setup page\n' > "$n/setup.md"
 build "$work/nested" "$work/nc" en 2>"$work/err" && fail "a page beside its directory's index.md builds"
 grep -q 'setup.md' "$work/err" || fail "the clashing page is not named"

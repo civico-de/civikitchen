@@ -216,12 +216,15 @@ def main():
                 shutil.copyfile(source / variants.get(lang, variants[None]), docs / f"{stem}.md")
             (docs / "stylesheets").mkdir(exist_ok=True)
             (docs / "stylesheets" / "civikitchen-contrast.css").write_text(CONTRAST_CSS)
+            (docs / "assets").mkdir(exist_ok=True)
+            shutil.copyfile(Path(__file__).with_name("section-nav.js"), docs / "assets" / "civikitchen-section-nav.js")
             prefix = "" if index == 0 else f"{lang}/"
             config = {
                 "site_name": name,
                 "site_description": description,
                 "docs_dir": "docs",
                 "site_dir": "site",
+                "extra_javascript": ["assets/civikitchen-section-nav.js"],
                 "extra_css": ["stylesheets/civikitchen-contrast.css"],
                 "nav": nav(pages, lang, source),
                 "theme": {
@@ -229,7 +232,7 @@ def main():
                     # A web font swapping in late widens code blocks after the theme decided which scroll,
                     # leaving them without tabindex; system fonts never swap.
                     "font": False,
-                    "features": ["content.code.copy", "navigation.footer", "navigation.top", "search.highlight", "toc.follow"],
+                    "features": ["content.code.copy", "navigation.footer", "navigation.indexes", "navigation.top", "search.highlight", "toc.follow"],
                     "palette": [
                         {"media": "(prefers-color-scheme: light)", "scheme": "default", "primary": "indigo", "accent": "indigo",
                          "toggle": {"icon": "lucide/sun", "name": "Switch to dark mode"}},
