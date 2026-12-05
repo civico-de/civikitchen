@@ -1,0 +1,12 @@
+services:
+  app:
+    environment:
+      CK_SEED_STORE: /var/lib/civikitchen/snapshots/${COMPOSE_PROJECT_NAME}
+  db:
+    volumes:
+      - db-data:/var/lib/mysql
+
+volumes:
+  db-data:
+    external: false
+    name: ${COMPOSE_PROJECT_NAME}_db-data

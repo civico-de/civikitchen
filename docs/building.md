@@ -253,14 +253,14 @@ or 8.2, and composer picks the newest release that PHP accepts.
 ## ck without a checkout
 
 `ghcr.io/civico-de/civikitchen-cli` (target `cli` of `docker/cli/Dockerfile`)
-carries ck's host commands — `playwright`, `demo`, `ab`, `run` and `bisect` —
+carries ck's host commands — `preview`, `playwright`, `demo`, `ab`, `run` and `bisect` —
 and needs no civikitchen checkout. Run it from a directory below `$HOME`:
 
 ```bash
 docker run --rm -it --init --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME:$HOME" -w "$PWD" -e HOME=/tmp -e CK_USER="$(id -u):$(id -g)" ghcr.io/civico-de/civikitchen-cli:v1 run standalone-master -- php -v
 ```
 
-Everything after the image name is a ck command line. `:latest` follows main,
+Everything after the image name is a ck command line. For `preview`, mount the extension checkout at the same absolute path inside the CLI container and on the Docker host. The home-directory mount in the example covers checkouts under `$HOME`. `:latest` follows main,
 `:v1` and `:vX.Y.Z` follow the [releases](releases.md#what-a-version-names).
 Without `CK_USER` the command runs as the user the container was started as;
 a missing socket or a malformed `CK_USER` stops it.

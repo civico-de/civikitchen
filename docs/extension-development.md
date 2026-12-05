@@ -32,6 +32,34 @@ The commands on this page use the host-side scripts in `scaffold/`:
 | `ckinit` | Applies, checks or updates the tooling layer on an existing extension |
 | `ck` | Runs ck in a container, for example `ck playwright` |
 
+## Preview an extension
+
+From a CiviKitchen checkout, point `ck preview` at a local extension with a scaffolded dev stack. The command starts the shared proxy, waits for CiviCRM and prints the URL to open.
+
+```bash
+scaffold/ck preview ../myextension
+scaffold/ck preview --stop ../myextension
+```
+
+From the extension directory, you can omit the path. Each checkout gets its own Compose project, MariaDB volume and seed snapshot directory with the regular dev image. Stopping and restarting keeps its data. The extension source is bind-mounted, so edits appear in the preview.
+
+The preview loads the scaffold's base Compose file and its preview overrides. Keep machine-specific ports and mounts in your dev override. If the base file sets fixed host ports, container names or shared writable paths for other services, adjust them in the preview override before running both stacks together.
+
+To ship a demo, add an optional `.docker/compose.preview.yml` alongside `docker-compose.yml`. Compose merges it only for the preview. For example, select a [first-boot profile](images.md#profiles-civikitchen_profile) with sample data and link directly to the screen visitors should try:
+
+```yaml
+services:
+  app:
+    environment:
+      CIVIKITCHEN_PROFILE: dev,preview
+    labels:
+      civikitchen.preview: "http://${COMPOSE_PROJECT_NAME}.localhost/civicrm/admin/search"
+```
+
+Put the profile in `.docker/profiles/preview/profile.json`. Without the override, the preview uses the dev stack's profiles and opens the app's `civikitchen.url`. A scaffold with an empty dev profile starts with the normal CiviCRM installation data.
+
+To try a changed first-boot profile, run `scaffold/ck preview --remove ../myextension`, then start the preview again. This deletes the preview's containers and project volumes, including its database. Bind-mounted seed snapshots stay in the checkout.
+
 ## The dev stack
 
 Mount your extension into the container:

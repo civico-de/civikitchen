@@ -14,6 +14,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Added
+
+- `ck preview` starts a local site from an extension checkout using its dev image.
+  A preview can supply sample data and link directly to the screen to try.
+
 ## [1.78.0] - 2026-12-05
 
 ### Added

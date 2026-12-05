@@ -7,6 +7,7 @@
 #   ck ab standalone standalone-beta -- ckcoretest tests/phpunit/api/v4/Query
 #   ck run standalone-master -- ckcoretest tests/phpunit/api/v4/Query
 #   ck bisect standalone-master --core <checkout> --good <rev> --bad <rev> --dir CRM -- <check>
+#   ck preview [extension-directory]   try an extension in its own local site
 #   ck make test lint                  this checkout's make targets
 #
 # Every other ck command runs in the dev stack: ckx ck <command>.
@@ -15,10 +16,10 @@ set -euo pipefail
 die() { echo "ck: $*" >&2; exit 2; }
 
 case "${1:-}" in
-  playwright|demo|steps|ab|run|bisect|make) ;;
-  -h|--help) sed -n '3,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
-  "") die "which command? ck playwright <command>, ck demo <change>, ck steps <site> <module>, ck ab <A> <B>, ck run <image>, ck bisect <image> or ck make <target> (ck --help)" ;;
-  *) die "$1 runs in the dev stack: ckx ck $1 (here only playwright, demo, steps, ab, run, bisect and make)" ;;
+  playwright|preview|demo|steps|ab|run|bisect|make) ;;
+  -h|--help) sed -n '3,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+  "") die "which command? ck playwright <command>, ck preview [directory], ck demo <change>, ck steps <site> <module>, ck ab <A> <B>, ck run <image>, ck bisect <image> or ck make <target> (ck --help)" ;;
+  *) die "$1 runs in the dev stack: ckx ck $1 (here only playwright, preview, demo, steps, ab, run, bisect and make)" ;;
 esac
 command -v docker >/dev/null 2>&1 || die "docker is required"
 
@@ -35,8 +36,12 @@ cwd="$(pwd -P)"
 tree="$cwd"
 while [ "$tree" != / ] && [ ! -e "$tree/.git" ]; do tree="$(dirname "$tree")"; done
 [ "$tree" != / ] || tree="$cwd"
+roots=("$(cd "$HOME" && pwd -P)" "$checkout" "$tree")
+if [[ "$1" = preview && "$#" -gt 1 && -d "${!#}" ]]; then
+  roots+=("$(cd -- "${!#}" && pwd -P)")
+fi
 mounts=()
-for dir in "$(cd "$HOME" && pwd -P)" "$checkout" "$tree"; do
+for dir in "${roots[@]}"; do
   for mounted in ${mounts[@]+"${mounts[@]}"}; do
     case "$dir/" in "$mounted"/*) continue 2 ;; esac
   done

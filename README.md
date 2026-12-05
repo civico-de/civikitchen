@@ -123,6 +123,8 @@ They run from a checkout through `scaffold/ck`, or without one from the image
 
 ## Demo instances
 
+To try an extension checkout with its own local database, run `scaffold/ck preview ../myextension` and open the URL it prints. The [preview guide](docs/extension-development.md#preview-an-extension) covers demo data and stopping the site.
+
 ```bash
 docker run -d -p 80:80 --name civicrm ghcr.io/civico-de/civikitchen:standalone-demo
 ```

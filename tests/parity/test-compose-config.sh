@@ -55,5 +55,14 @@ if [[ "$(jq -r '.services.app.environment.CIVIKITCHEN_SITE_URL' <<<"$dev")" != h
   echo "FAIL: the dev stack's site URL is not the name the proxy routes" >&2
   rc=1
 fi
+# The preview keeps the app image and gives MariaDB and seed snapshots their own storage.
+preview=$(DOCKER_HOST=unix:///nonexistent docker compose -p preview-myext -f scaffold/template/extension/.docker/docker-compose.yml -f scaffold/preview/compose.yml config --format json)
+jq -e --arg image "$(jq -r '.services.app.image' <<<"$dev")" '
+  .services.app.image == $image and
+  .services.app.labels["civikitchen.url"] == "http://preview-myext.localhost" and
+  .services.app.environment.CK_SEED_STORE == "/var/lib/civikitchen/snapshots/preview-myext" and
+  [.services.db.volumes[] | select(.target == "/var/lib/mysql") | .source] == ["db-data"] and
+  .volumes["db-data"].name == "preview-myext_db-data"
+' <<<"$preview" >/dev/null || { echo "FAIL: the preview did not keep its image and isolate its state" >&2; rc=1; }
 [[ "$rc" -eq 0 ]] || exit 1
 echo "compose config: ok"

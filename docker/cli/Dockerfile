@@ -17,7 +17,7 @@ ENTRYPOINT ["ck-entrypoint"]
 
 FROM docker-cli AS cli
 RUN apk upgrade --no-cache \
- && apk add --no-cache curl git setpriv \
+ && apk add --no-cache bash curl git setpriv \
       php84 php84-ctype php84-dom php84-mbstring php84-openssl php84-pcntl php84-posix php84-simplexml php84-tokenizer \
  && ln -s /usr/bin/php84 /usr/local/bin/php
 COPY docker/cli/entrypoint.sh /usr/local/bin/ck-entrypoint
@@ -26,6 +26,10 @@ COPY toolbelt/bin/ck /opt/civikitchen/toolbelt/bin/ck
 COPY toolbelt/lib/php /opt/civikitchen/toolbelt/lib/php
 COPY scaffold/template/extension/.docker/docker-compose.sidecars.yml /opt/civikitchen/scaffold/template/extension/.docker/docker-compose.sidecars.yml
 COPY toolbelt/playwright/Dockerfile /opt/civikitchen/toolbelt/playwright/Dockerfile
+COPY scaffold/ckup /opt/civikitchen/scaffold/ckup
+COPY scaffold/preview/compose.yml /opt/civikitchen/scaffold/preview/compose.yml
+COPY scaffold/proxy/docker-compose.yml /opt/civikitchen/scaffold/proxy/docker-compose.yml
+COPY .github/scripts/stack-image.sh /opt/civikitchen/.github/scripts/stack-image.sh
 COPY toolbelt/demo/record.mts /opt/civikitchen/toolbelt/demo/record.mts
 COPY toolbelt/demo/probe.mts /opt/civikitchen/toolbelt/demo/probe.mts
 COPY toolbelt/demo/steps.mts /opt/civikitchen/toolbelt/demo/steps.mts

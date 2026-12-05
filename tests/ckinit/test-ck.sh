@@ -39,7 +39,7 @@ grep -qF 'ckx ck lint' "$work/err" || fail "no pointer to ckx: $(cat "$work/err"
 test ! -e "$FAKE_DOCKER_LOG" || fail "a refused command reached Docker"
 
 # Every host command of the usage goes to ck in the container.
-for command in demo ab run bisect; do
+for command in preview demo ab run bisect; do
   "$root/scaffold/ck" --help | grep -qE "^  .*ck $command " || fail "--help names no ck $command"
   : > "$FAKE_DOCKER_LOG"
   (cd "$root" && "$root/scaffold/ck" "$command" --help) > /dev/null || fail "ck $command is refused"
@@ -67,6 +67,12 @@ for unexpected in "-u" "--group-add" "-e CK_USER" "-e PATH" "-e DOCKER_HOST" "-e
 done
 grep -qE "^run .* -v $work/tree:$work/tree .*civikitchen-playwright:[0-9a-f]{12} npm run test:e2e$" "$FAKE_DOCKER_LOG" \
   || fail "ck playwright did not run behind the wrapper: $log"
+
+# Preview accepts sibling checkouts outside the current work tree and home.
+mkdir -p "$work/other extension"
+: > "$FAKE_DOCKER_LOG"
+(cd "$work/tree" && HOME="$work/home" "$root/scaffold/ck" preview "$work/other extension") >/dev/null 2>&1 && fail "an empty preview checkout was accepted"
+grep -qF -- "-v $work/other extension:$work/other extension " "$FAKE_DOCKER_LOG" || fail "the preview checkout was not mounted"
 
 # Inside $HOME the work tree needs no mount of its own, and a built image is reused.
 : > "$FAKE_DOCKER_LOG"
