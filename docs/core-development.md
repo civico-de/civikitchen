@@ -244,6 +244,11 @@ full-page screenshots under `<out>/screenshots/`, and writes
 errors, uncaught page errors, HTTP `>= 400` responses, `#crm-container` /
 login-redirect regressions, and new accessibility violations.
 
+Add `--video` to a browser probe to record each route on both sides. The
+WebM recordings are in `<out>/videos/`. Each entry in `browser_diff.videos`
+identifies the route, access mode, and the base and head recording paths
+relative to `--out`. Authenticated recordings start after login.
+
 The compose projects are `ck-ab-<A>-vs-<B>-a` and `-b`, or `<project>-a` and
 `<project>-b` when `--name <project>` is given so concurrent runs on the same
 images do not collide. The stacks, their volumes and their compose files are
@@ -422,6 +427,11 @@ JSON:
 | `value` | what it returned, if that is JSON |
 | `url`, `title`, `text` | where the steps ended: the address, the title and the page as an accessibility tree, cut at 6000 characters |
 | `errors` | the script errors the pages logged |
+| `video` | the path of the finished recording when `--video <path.webm>` is supplied |
+
+For example, `ck steps http://localhost:8300 ./search.ts --video ./search.webm`
+records the same session that executes the steps. A step that throws can still
+produce a recording. The destination directory must exist.
 
 It exits 0 when the steps finished, 1 when they threw or ran out of time, and
 2 when the browser could not run them, for example because the login failed;

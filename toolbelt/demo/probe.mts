@@ -15,6 +15,7 @@ type Spec = {
   prefix: 'A' | 'B';
   size?: { width: number; height: number };
   runA11y?: boolean;
+  video?: boolean;
 };
 
 type NetworkFailure = {
@@ -44,6 +45,7 @@ type RouteProbe = {
   a11yViolations: A11yViolation[];
   a11ySkippedReason?: string;
   screenshot: string;
+  video?: string;
 };
 
 type AxeNode = {
@@ -138,11 +140,11 @@ const screenshotsDir = join(spec.outDir, 'screenshots');
 await mkdir(screenshotsDir, { recursive: true });
 
 const probeRoute = async (
-  context: BrowserContext,
+  page: Page,
   route: string,
   mode: 'auth' | 'anon',
+  stem: string,
 ): Promise<RouteProbe> => {
-  const page = await context.newPage();
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   const networkFailures: NetworkFailure[] = [];
@@ -193,7 +195,7 @@ const probeRoute = async (
     !targetPathname.startsWith('/civicrm/login/');
   const hasCrmContainer = (await page.locator('#crm-container').count()) > 0;
 
-  const screenshot = `${spec.prefix}-${routeSlug(route, mode)}.png`;
+  const screenshot = `${stem}.png`;
   await page.screenshot({ path: join(screenshotsDir, screenshot), fullPage: true });
 
   let a11yViolations: A11yViolation[] = [];
@@ -215,8 +217,6 @@ const probeRoute = async (
     }
   }
 
-  await page.close();
-
   const entry: RouteProbe = {
     route,
     mode,
@@ -237,30 +237,60 @@ const probeRoute = async (
 };
 
 const browser = await chromium.launch();
-const routes: RouteProbe[] = [];
-try {
-  const authContext = await browser.newContext({ viewport: size });
+const routes: Array<Partial<RouteProbe> & Pick<RouteProbe, 'route' | 'mode'>> = [];
+const recordVideo = spec.video ? { dir: '/tmp/ck-ab-video', size } : undefined;
+if (recordVideo) await mkdir(join(spec.outDir, 'videos'), { recursive: true });
+
+const captureRoute = async (context: BrowserContext, route: string, mode: 'auth' | 'anon'): Promise<void> => {
+  const page = await context.newPage();
+  const entry: Partial<RouteProbe> & Pick<RouteProbe, 'route' | 'mode'> = { route, mode };
+  routes.push(entry);
+  const stem = `${spec.prefix}-${routes.length}-${routeSlug(route, mode)}`;
   try {
-    const warmPage = await authContext.newPage();
-    await login(warmPage);
-    await warmUp(warmPage);
-    await warmPage.close();
-
-    for (const route of authPages) {
-      routes.push(await probeRoute(authContext, route, 'auth'));
-    }
+    Object.assign(entry, await probeRoute(page, route, mode, stem));
   } finally {
-    await authContext.close();
+    const video = page.video();
+    await page.close();
+    if (spec.video) {
+      if (!video) throw new Error('the browser probe recorded no video');
+      const path = `videos/${stem}.webm`;
+      await video.saveAs(join(spec.outDir, path));
+      entry.video = path;
+    }
   }
+};
 
-  for (const route of anonPages) {
-    const anonContext = await browser.newContext({ viewport: size });
+let probeError: string | undefined;
+try {
+  if (authPages.length) {
+    let authContext = await browser.newContext({ viewport: size });
     try {
-      routes.push(await probeRoute(anonContext, route, 'anon'));
+      const warmPage = await authContext.newPage();
+      await login(warmPage);
+      await warmUp(warmPage);
+      await warmPage.close();
+      if (recordVideo) {
+        const storageState = await authContext.storageState();
+        await authContext.close();
+        authContext = await browser.newContext({ viewport: size, storageState, recordVideo });
+      }
+      for (const route of authPages) {
+        await captureRoute(authContext, route, 'auth');
+      }
+    } finally {
+      await authContext.close();
+    }
+  }
+  for (const route of anonPages) {
+    const anonContext = await browser.newContext({ viewport: size, recordVideo });
+    try {
+      await captureRoute(anonContext, route, 'anon');
     } finally {
       await anonContext.close();
     }
   }
+} catch (error) {
+  probeError = error instanceof Error ? error.message : String(error);
 } finally {
   await browser.close();
 }
@@ -271,6 +301,7 @@ const report: Record<string, unknown> = {
   runA11y,
   routes,
 };
+if (probeError !== undefined) report.error = probeError;
 if (globalA11ySkippedReason !== undefined) {
   report.a11ySkippedReason = globalA11ySkippedReason;
 }

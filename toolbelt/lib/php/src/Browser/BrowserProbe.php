@@ -18,7 +18,7 @@ final class BrowserProbe
     private ?string $image = null;
 
     /**
-     * @param (Closure(string, string, 'A'|'B', list<string>, list<string>, bool, array{width: int, height: int}): array<string, mixed>)|null $customProbe
+     * @param (Closure(string, string, 'A'|'B', list<string>, list<string>, bool, array{width: int, height: int}, bool): array<string, mixed>)|null $customProbe
      */
     public function __construct(
         private readonly string $checkoutRoot,
@@ -44,9 +44,10 @@ final class BrowserProbe
         array $anonymousPages = [],
         bool $runA11y = true,
         array $size = ['width' => 1280, 'height' => 800],
+        bool $video = false,
     ): array {
         if ($this->customProbe !== null) {
-            return ($this->customProbe)($siteUrl, $outDir, $prefix, $pages, $anonymousPages, $runA11y, $size);
+            return ($this->customProbe)($siteUrl, $outDir, $prefix, $pages, $anonymousPages, $runA11y, $size, $video);
         }
 
         $source = $this->checkoutRoot . '/toolbelt/demo/probe.mts';
@@ -74,6 +75,7 @@ final class BrowserProbe
             'prefix' => $prefix,
             'size' => $size,
             'runA11y' => $runA11y,
+            'video' => $video,
         ];
         $command = [
             'docker', 'run', '--rm', '--init', '--network', 'host', '--shm-size', '2g',

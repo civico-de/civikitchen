@@ -33,6 +33,7 @@ export default async ({ page, url, cms, phase }) => { ... }
   --cms <cms>          the CMS the site runs: standalone, wordpress, drupal10,
                        drupal11, joomla or backdrop (default: standalone)
   --phase <phase>      passed to the module: before or after (default: after)
+  --video <path.webm>  save the steps recording and include its path in the JSON report
   --size <WxH>         viewport (default: 1280x800)
   --timeout <seconds>  give up on the steps after this long (default: 120)
 
@@ -78,6 +79,7 @@ TXT;
             $options['phase'],
             $options['size'],
             $options['timeout'],
+            $options['video'],
         );
         echo json_encode($report, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";
         return $report['ok'] === true ? 0 : 1;
@@ -85,11 +87,11 @@ TXT;
 
     /**
      * @param list<string> $arguments
-     * @return array{site: string, steps: string, page: ?string, cms: string, phase: string, size: array{width: int, height: int}, timeout: int}
+     * @return array{site: string, steps: string, page: ?string, cms: string, phase: string, size: array{width: int, height: int}, timeout: int, video: ?string}
      */
     private function parse(array $arguments): array
     {
-        $options = ['page' => null, 'cms' => 'standalone', 'phase' => 'after', 'size' => ['width' => 1280, 'height' => 800], 'timeout' => 120];
+        $options = ['page' => null, 'cms' => 'standalone', 'phase' => 'after', 'size' => ['width' => 1280, 'height' => 800], 'timeout' => 120, 'video' => null];
         $positional = [];
         while ($arguments !== []) {
             $argument = array_shift($arguments);
@@ -122,6 +124,12 @@ TXT;
                         throw new RuntimeException("--size takes <width>x<height>, not {$value}");
                     }
                     $options['size'] = ['width' => (int) $matches[1], 'height' => (int) $matches[2]];
+                    break;
+                case '--video':
+                    if (pathinfo($value, PATHINFO_EXTENSION) !== 'webm' || !is_dir(dirname($value)) || !is_writable(dirname($value)) || is_dir($value)) {
+                        throw new RuntimeException('--video takes a .webm file in a writable directory');
+                    }
+                    $options['video'] = $value;
                     break;
                 case '--timeout':
                     if (preg_match('/^[1-9]\d{0,3}$/', $value) !== 1) {

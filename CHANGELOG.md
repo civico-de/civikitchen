@@ -14,6 +14,12 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Added
+
+- `ck ab --video` records a WebM for each browser route on base and head.
+  `ck steps --video <path.webm>` records the interaction with a running site,
+  including the final page when a step fails.
+
 ## [1.77.3] - 2026-12-04
 
 ### Fixed

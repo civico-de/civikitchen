@@ -43,6 +43,7 @@ ck ab — run the same check on two CiviCRM versions and compare the results
   --anon-page <route>  probe an unauthenticated CiviCRM route (civicrm/...) in Playwright on both sides (repeatable)
   --browser            start a headless Chrome beside each app for browser tests
                        (Civi\Test\MinkBase), e.g. -- ckcoretest --e2e --ext afform/mock ...
+  --video              record each browser probe route to a WebM under --out/videos
   --no-a11y            disable axe-core WCAG 2.1 AA checks during browser probing (enabled by default)
   --expose             publish free localhost ports on both stacks and print A_URL / B_URL
   --port-a <port>      explicit localhost port for stack A (default: free port from 8400)
@@ -157,6 +158,7 @@ TXT;
                         $options['pages'],
                         $options['anon_pages'],
                         $options['a11y'],
+                        $options['video'],
                     );
                 }
             }
@@ -318,17 +320,18 @@ TXT;
         array $pages,
         array $anonPages,
         bool $runA11y,
+        bool $video,
     ): array {
         $target = "{$out}/{$side}.browser.json";
         if (is_file($target)) {
             unlink($target);
         }
         try {
-            $report = $probe->probe($siteUrl, $out, $side, $pages, $anonPages, $runA11y);
+            $report = $probe->probe($siteUrl, $out, $side, $pages, $anonPages, $runA11y, video: $video);
             if (!is_file($target)) {
                 $this->writeJson($target, $report);
             }
-            return ['data' => $report, 'error' => null];
+            return ['data' => $report, 'error' => isset($report['error']) ? (string) $report['error'] : null];
         } catch (Throwable $e) {
             fwrite(STDERR, "ck ab: browser probe failed on {$side}: {$e->getMessage()}\n");
             return ['data' => null, 'error' => $e->getMessage()];
@@ -343,7 +346,7 @@ TXT;
     {
         $dataA = $browserReports['A']['data'] ?? null;
         $dataB = $browserReports['B']['data'] ?? null;
-        if ($dataA !== null && $dataB !== null) {
+        if ($dataA !== null && $dataB !== null && $browserReports['A']['error'] === null && $browserReports['B']['error'] === null) {
             $diff = BrowserDiff::compare($dataA, $dataB);
             $diffArray = $diff->toArray();
             $this->writeJson("{$out}/browser-diff.json", $diffArray);
@@ -359,7 +362,8 @@ TXT;
             }
         }
         $message = $errors !== [] ? implode('; ', $errors) : 'browser probe data missing';
-        $errorPayload = ['error' => $message];
+        $partial = BrowserDiff::compare($dataA ?? [], $dataB ?? [])->toArray();
+        $errorPayload = ['error' => $message, 'screenshots' => $partial['screenshots'], 'videos' => $partial['videos']];
         $this->writeJson("{$out}/browser-diff.json", $errorPayload);
         echo "ck ab: browser comparison failed: {$message}\n";
         return $errorPayload;
@@ -537,6 +541,7 @@ TXT;
      *   pages: list<string>,
      *   anon_pages: list<string>,
      *   a11y: bool,
+     *   video: bool,
      *   browser: bool,
      *   expose: bool,
      *   port_a: ?int,
@@ -562,6 +567,7 @@ TXT;
         $keep = false;
         $pages = [];
         $anonPages = [];
+        $video = false;
         $a11y = true;
         $browser = false;
         $expose = false;
@@ -579,6 +585,10 @@ TXT;
             }
             if ($argument === '--browser') {
                 $browser = true;
+                continue;
+            }
+            if ($argument === '--video') {
+                $video = true;
                 continue;
             }
             if ($argument === '--no-a11y') {
@@ -624,6 +634,9 @@ TXT;
                 throw new RuntimeException("unknown option {$argument}\n" . self::USAGE);
             }
         }
+        if ($video && $pages === [] && $anonPages === []) {
+            throw new RuntimeException('--video needs --page or --anon-page');
+        }
         if ($command === [] && $pages === [] && $anonPages === []) {
             throw new RuntimeException("which check? Give the command after --\n" . self::USAGE);
         }
@@ -652,6 +665,7 @@ TXT;
             'pages' => $pages,
             'anon_pages' => $anonPages,
             'a11y' => $a11y,
+            'video' => $video,
             'browser' => $browser,
             'expose' => $expose,
             'port_a' => $portA,

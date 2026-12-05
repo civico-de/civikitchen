@@ -84,6 +84,57 @@ final class StepsTest extends TestCase
         self::assertSame('locator.click: Timeout 3000ms exceeded.', json_decode($output, true)['error']);
     }
 
+    /** @dataProvider stepOutcomes */
+    public function testRecordsTheActualStepsForEitherOutcome(bool $ok): void
+    {
+        $video = $this->temporary . '/recording.webm';
+        file_put_contents($video, 'previous run');
+        $runner = new StepsRunnerFake(['ok' => $ok, 'errors' => []]);
+        $runner->recording = 'recorded frames';
+        [$status, $output] = $this->steps($runner, ['http://localhost:8300', $this->module, '--video', $video]);
+
+        self::assertSame($ok ? 0 : 1, $status);
+        self::assertSame($video, json_decode($output, true)['video']);
+        self::assertSame('recorded frames', file_get_contents($video));
+        self::assertSame('/ck-steps/video.webm', $runner->spec()['video']);
+        self::assertSame([], glob($this->temporary . '/.ck-video-*'));
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function stepOutcomes(): array
+    {
+        return ['passed' => [true], 'failed' => [false]];
+    }
+
+    public function testAReportWithoutTheRequestedRecordingIsAnError(): void
+    {
+        $video = $this->temporary . '/recording.webm';
+        $runner = new StepsRunnerFake(['ok' => true, 'errors' => []]);
+        try {
+            $this->steps($runner, ['http://localhost:8300', $this->module, '--video', $video]);
+            self::fail('a missing recording must be reported');
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString('could not save the browser recording', $error->getMessage());
+        }
+        self::assertFileDoesNotExist($video);
+        self::assertSame([], glob($this->temporary . '/.ck-video-*'));
+    }
+
+    public function testARecordingErrorPreservesTheFailedStepAndLeavesNoPartialVideo(): void
+    {
+        $video = $this->temporary . '/recording.webm';
+        $runner = new StepsRunnerFake(['ok' => false, 'error' => 'Save failed', 'errors' => [], 'videoError' => 'Encoder stopped']);
+        $runner->recording = 'partial';
+        [$status, $output] = $this->steps($runner, ['http://localhost:8300', $this->module, '--video', $video]);
+
+        $report = json_decode($output, true);
+        self::assertSame(1, $status);
+        self::assertSame('Save failed', $report['error']);
+        self::assertSame('Encoder stopped', $report['videoError']);
+        self::assertArrayNotHasKey('video', $report);
+        self::assertFileDoesNotExist($video);
+    }
+
     public function testABrowserThatGaveNoReportIsAnError(): void
     {
         $runner = new StepsRunnerFake(['ok' => true, 'errors' => []]);
@@ -159,6 +210,7 @@ final class StepsTest extends TestCase
         yield 'an unknown CMS' => [['http://localhost:8300', 'MODULE', '--cms', 'typo3'], "unknown CMS 'typo3'"];
         yield 'an unknown phase' => [['http://localhost:8300', 'MODULE', '--phase', 'during'], '--phase takes before or after'];
         yield 'a size without a height' => [['http://localhost:8300', 'MODULE', '--size', '800'], '--size takes <width>x<height>'];
+        yield 'wrong video format' => [['http://localhost:8300', 'MODULE', '--video', 'steps.mp4'], '--video takes a .webm file'];
         yield 'no seconds' => [['http://localhost:8300', 'MODULE', '--timeout', '0'], '--timeout takes whole seconds'];
         yield 'an option without a value' => [['http://localhost:8300', 'MODULE', '--cms'], '--cms needs a value'];
         yield 'an unknown option' => [['http://localhost:8300', 'MODULE', '--keep', 'yes'], 'unknown option --keep'];
@@ -246,6 +298,7 @@ final class StepsRunnerFake extends Runner
     /** @var list<list<string>> */
     public array $commands = [];
 
+    public ?string $recording = null;
     public bool $docker = true;
     public int $status = 0;
     public string $progress = "launching\n";
@@ -269,6 +322,13 @@ final class StepsRunnerFake extends Runner
     public function captureStdout(array $command, ?string $input = null, ?string $workingDirectory = null): array
     {
         $this->commands[] = $command;
+        if ($this->recording !== null) {
+            foreach ($command as $argument) {
+                if (str_ends_with($argument, ':/ck-steps/video.webm')) {
+                    file_put_contents(substr($argument, 0, -strlen(':/ck-steps/video.webm')), $this->recording);
+                }
+            }
+        }
         return ['status' => $this->status, 'output' => $this->progress . json_encode($this->report) . "\n"];
     }
 

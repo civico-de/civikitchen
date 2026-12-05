@@ -29,6 +29,7 @@ final class BrowserDiff
      * @param list<array<string, mixed>> $newA11yViolations
      * @param list<array{mode: string, route: string, type: string, reason: string}> $renderRegressions
      * @param list<array{route: string, mode: string, before: ?string, after: ?string}> $screenshots
+     * @param list<array{route: string, mode: string, basePath: ?string, headPath: ?string}> $videos
      * @param list<array{code: string, severity: string, mode: string, route: string, target: string, reason: string}> $riskFlags
      * @param array{routes: int, routes_with_regressions: int, new_console_errors: int, new_page_errors: int, new_network_failures: int, new_a11y_violations: int, render_regressions: int, risk_flags: int} $counts
      */
@@ -40,6 +41,7 @@ final class BrowserDiff
         private readonly array $newA11yViolations,
         private readonly array $renderRegressions,
         private readonly array $screenshots,
+        private readonly array $videos,
         private readonly array $riskFlags,
         private readonly array $counts,
     ) {
@@ -122,6 +124,7 @@ final class BrowserDiff
         $allA11yViolations = [];
         $allRenderRegressions = [];
         $screenshots = [];
+        $videos = [];
         $riskFlags = [];
         $routesWithRegressions = 0;
 
@@ -183,6 +186,17 @@ final class BrowserDiff
                 'after' => $afterShot,
             ];
 
+            $baseVideo = self::videoPath($routeA['video'] ?? null);
+            $headVideo = self::videoPath($routeB['video'] ?? null);
+            if ($baseVideo !== null || $headVideo !== null) {
+                $videos[] = [
+                    'route' => $route,
+                    'mode' => $mode,
+                    'basePath' => $baseVideo,
+                    'headPath' => $headVideo,
+                ];
+            }
+
             $hasRouteRegression = $newConsole !== [] || $newPage !== [] || $newNetwork !== [] || $newA11y !== [] || $renderRegs !== [];
             if ($hasRouteRegression) {
                 $routesWithRegressions++;
@@ -222,6 +236,7 @@ final class BrowserDiff
             $allA11yViolations,
             $allRenderRegressions,
             $screenshots,
+            $videos,
             $riskFlags,
             $counts,
         );
@@ -253,6 +268,7 @@ final class BrowserDiff
             'new_a11y_violations' => $this->newA11yViolations,
             'render_regressions' => $this->renderRegressions,
             'screenshots' => $this->screenshots,
+            'videos' => $this->videos,
             'risk_flags' => $this->riskFlags,
             'counts' => $this->counts,
         ];
@@ -479,6 +495,17 @@ final class BrowserDiff
             ];
         }
         return $regressions;
+    }
+
+    private static function videoPath(mixed $path): ?string
+    {
+        if ($path === null) {
+            return null;
+        }
+        if (!is_string($path) || !preg_match('~^videos/[A-Za-z0-9][A-Za-z0-9._-]*\.webm$~D', $path)) {
+            throw new RuntimeException('invalid WebM path in browser probe report');
+        }
+        return $path;
     }
 
     private static function screenshotFilename(mixed $path): ?string

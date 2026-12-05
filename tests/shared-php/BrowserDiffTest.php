@@ -39,6 +39,7 @@ final class BrowserDiffTest extends TestCase
                         ['id' => 'color-contrast', 'impact' => 'serious', 'description' => 'Low contrast', 'nodes' => 1, 'targets' => ['#main']],
                     ],
                     'screenshot' => 'screenshots/A-civicrm-dashboard-reset-1.png',
+                    'video' => 'videos/A-1-dashboard.webm',
                 ],
                 [
                     'route' => 'civicrm/event/info?id=1',
@@ -68,6 +69,7 @@ final class BrowserDiffTest extends TestCase
                         ['id' => 'color-contrast', 'impact' => 'moderate', 'description' => 'Low contrast', 'nodes' => 1, 'targets' => ['#main']],
                     ],
                     'screenshot' => 'screenshots/B-civicrm-dashboard-reset-1.png',
+                    'video' => 'videos/B-1-dashboard.webm',
                 ],
                 [
                     'route' => 'civicrm/event/info?id=1',
@@ -90,6 +92,12 @@ final class BrowserDiffTest extends TestCase
         self::assertSame("Browser diff: no regressions (2 routes)\n", $diff->formatSummary());
 
         $data = $diff->toArray();
+        self::assertSame([[
+            'route' => 'civicrm/dashboard?reset=1',
+            'mode' => 'auth',
+            'basePath' => 'videos/A-1-dashboard.webm',
+            'headPath' => 'videos/B-1-dashboard.webm',
+        ]], $data['videos']);
         self::assertSame(2, $data['counts']['routes']);
         self::assertSame(0, $data['counts']['routes_with_regressions']);
         self::assertSame(0, $data['counts']['risk_flags']);
@@ -142,6 +150,13 @@ final class BrowserDiffTest extends TestCase
         self::assertSame([], $diff->toArray()['new_console_errors']);
         self::assertSame([], $diff->toArray()['new_network_failures']);
         self::assertFalse($diff->hasRegressions());
+    }
+
+    public function testRejectsVideoPathsOutsideTheProbeDirectory(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('invalid WebM path');
+        BrowserDiff::compare(['routes' => [['route' => 'civicrm/dashboard', 'video' => 'videos/../other.webm']]], []);
     }
 
     public function testShiftedScriptPositionsProduceNoRegressionButNewFramesDo(): void

@@ -192,6 +192,7 @@ final class AbTest extends TestCase
             [['standalone', 'standalone-beta', '--name', 'Bug 1', '--', 'true'], '--name takes'],
             [['standalone', 'standalone-beta', '--name', '-bad', '--', 'true'], '--name takes'],
             [['standalone', 'standalone-beta', '--name', '--', 'true'], '--name needs a value'],
+            [['standalone', 'standalone-beta', '--video', '--', 'true'], '--video needs --page or --anon-page'],
             [['standalone', 'standalone-beta', '--browser', '--expose', '--', 'true'], 'cannot be combined with --page'],
             [['standalone', 'standalone-beta', '--browser', '--port-a', '8450', '--', 'true'], 'cannot be combined with --page'],
             [['standalone', 'standalone-beta', '--browser', '--page', 'civicrm/admin'], 'cannot be combined with --page'],
@@ -450,8 +451,9 @@ final class AbTest extends TestCase
                 array $anonymousPages,
                 bool $runA11y,
                 array $size,
+                bool $video,
             ) use (&$calls): array {
-                $calls[] = compact('siteUrl', 'outDir', 'prefix', 'pages', 'anonymousPages', 'runA11y', 'size');
+                $calls[] = compact('siteUrl', 'outDir', 'prefix', 'pages', 'anonymousPages', 'runA11y', 'size', 'video');
                 if ($prefix === 'A') {
                     return [
                         'prefix' => 'A',
@@ -526,6 +528,7 @@ final class AbTest extends TestCase
                 '--anon-page',
                 'civicrm/event/info?id=1',
                 '--no-a11y',
+                '--video',
                 '--out',
                 $this->out,
                 '--json',
@@ -543,6 +546,7 @@ final class AbTest extends TestCase
         self::assertSame(['civicrm/dashboard?reset=1'], $calls[0]['pages']);
         self::assertSame(['civicrm/event/info?id=1'], $calls[0]['anonymousPages']);
         self::assertFalse($calls[0]['runA11y']);
+        self::assertSame([true, true], array_column($calls, 'video'));
 
         self::assertFileExists("{$this->out}/A.browser.json");
         self::assertFileExists("{$this->out}/B.browser.json");
@@ -569,7 +573,10 @@ final class AbTest extends TestCase
         $failingProbe = new BrowserProbe(
             dirname(__DIR__, 2),
             $runner,
-            static function (): array {
+            static function (string $url, string $out, string $side): array {
+                if ($side === 'A') {
+                    return ['routes' => [['route' => 'civicrm/dashboard', 'video' => 'videos/A-dashboard.webm']]];
+                }
                 throw new RuntimeException('playwright image build failed');
             },
         );
@@ -577,7 +584,7 @@ final class AbTest extends TestCase
 
         [$status, $output] = $this->ab(
             $runner,
-            ['standalone-6.16', 'standalone-master', '--page', 'civicrm/dashboard', '--out', $this->out, '--json', $jsonPath, ...self::CHECK],
+            ['standalone-6.16', 'standalone-master', '--page', 'civicrm/dashboard', '--video', '--out', $this->out, '--json', $jsonPath, ...self::CHECK],
             $failingProbe,
             static fn(int $port): bool => true,
         );
@@ -587,6 +594,12 @@ final class AbTest extends TestCase
         self::assertStringContainsString('browser comparison failed:', $output);
         $report = json_decode((string) file_get_contents($jsonPath), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(['T::testPass'], $report['groups']['regression']);
+        self::assertSame([[
+            'route' => 'civicrm/dashboard',
+            'mode' => 'auth',
+            'basePath' => 'videos/A-dashboard.webm',
+            'headPath' => null,
+        ]], $report['browser_diff']['videos']);
         self::assertArrayHasKey('error', $report['browser_diff']);
         self::assertStringContainsString('playwright image build failed', $report['browser_diff']['error']);
     }

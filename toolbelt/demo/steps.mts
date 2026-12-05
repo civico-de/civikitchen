@@ -14,6 +14,7 @@ type Spec = {
   page?: string;
   size: { width: number; height: number };
   timeoutMs: number;
+  video?: string;
 };
 
 type Report = {
@@ -24,6 +25,7 @@ type Report = {
   title?: string;
   text?: string;
   errors: string[];
+  videoError?: string;
 };
 
 // What a reader needs to see where the steps ended, not the whole page.
@@ -80,6 +82,18 @@ const finish = async (outcome: Partial<Report>): Promise<never> => {
     report.title = await page.title().catch(() => '');
     report.text = (await page.locator('body').ariaSnapshot({ timeout: 5000 }).catch(() => '')).slice(0, TEXT_LIMIT);
   }
+  if (spec.video && page) {
+    try {
+      const video = page.video();
+      if (!video) throw new Error('the context recorded no video');
+      // Leave the final state readable on playback, including the state at a failed assertion.
+      if (!page.isClosed()) await page.waitForTimeout(1000).catch(() => {});
+      await page.context().close();
+      await video.saveAs(spec.video);
+    } catch (error) {
+      report.videoError = message(error);
+    }
+  }
   console.log(JSON.stringify(report));
   await browser.close().catch(() => {});
   process.exit(0);
@@ -89,6 +103,19 @@ try {
   const context = await browser.newContext({ viewport: spec.size });
   page = await context.newPage();
   await login(page);
+  if (spec.video) {
+    const startUrl = page.url();
+    const storageState = await context.storageState();
+    await context.close();
+    const recordedContext = await browser.newContext({
+      storageState, viewport: spec.size, recordVideo: { dir: '/tmp/ck-steps-video', size: spec.size },
+    });
+    page = await recordedContext.newPage();
+    if (spec.page === undefined) {
+      await page.goto(startUrl);
+      await page.waitForLoadState('networkidle');
+    }
+  }
 } catch (error) {
   // No session is the runner's failure, not the steps'.
   console.error(`could not log into ${spec.cms} at ${spec.site}: ${message(error)}`);
