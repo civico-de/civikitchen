@@ -38,14 +38,14 @@ if TAGS='[]' PREFIX='' resolve; then fail "an empty tag list passed"; fi
 
 promote() { : > "${work}/calls"; "${root}/.github/scripts/promote-digest.sh" "$@" > "${work}/out" 2>&1; }
 
-# Promote publishes exactly the scanned digest, digest-qualified.
+# Promote publishes exactly the resolved digest, digest-qualified.
 DIGEST="${d1}" promote standalone-6.19.0 standalone-6.19 || { cat "${work}/out" >&2; fail "promote"; }
 [ "$(cat "${work}/calls")" = "buildx imagetools create --prefer-index=false -t ${P}:standalone-6.19.0 -t ${P}:standalone-6.19 ${P}@${d1}" ] \
-  || { cat "${work}/calls" >&2; fail "promote did not publish the scanned digest"; }
-# Without a scanned digest (a tag the scan never covered) nothing moves.
+  || { cat "${work}/calls" >&2; fail "promote did not publish the resolved digest"; }
+# Without a resolved digest (a tag the merge never covered) nothing moves.
 for bad in '' 'standalone-6.19.0-abc' 'sha256:short'; do
   if DIGEST="${bad}" promote standalone; then fail "promote accepted digest '${bad}'"; fi
-  [ ! -s "${work}/calls" ] || fail "promote moved a tag without a scanned digest ('${bad}')"
+  [ ! -s "${work}/calls" ] || fail "promote moved a tag without a resolved digest ('${bad}')"
 done
 
 echo "promote digest regression test passed"

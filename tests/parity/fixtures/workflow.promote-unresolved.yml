@@ -1,0 +1,199 @@
+# Fixture for promote-resolved.php: promote-resolved is the one healthy job;
+# every other promote job breaks one rule.
+name: fixture
+on: workflow_dispatch
+jobs:
+  merge-a:
+    uses: ./.github/workflows/merge-manifest.yml
+    with:
+      tags: '["a"]'
+  merge-b:
+    uses: ./.github/workflows/merge-manifest.yml
+    with:
+      tags: '["b"]'
+  merge-c:
+    uses: ./.github/workflows/merge-manifest.yml
+    with:
+      tags: '["c"]'
+  merge-d:
+    uses: ./.github/workflows/merge-manifest.yml
+    with:
+      tags: '["d"]'
+  merge-e:
+    uses: ./.github/workflows/merge-manifest.yml
+    with:
+      package: civikitchen-cli
+      tags: '["e"]'
+  scan-a:
+    needs: merge-a
+    uses: ./.github/workflows/scan-images.yml
+    with:
+      tags: '["a"]'
+      digests: ${{ needs.merge-a.outputs.digests }}
+  scan-b:
+    needs: merge-b
+    uses: ./.github/workflows/scan-images.yml
+    with:
+      tags: '["b"]'
+      digests: ${{ needs.merge-b.outputs.digests }}
+  # Scans d's tags with a's digests.
+  scan-d:
+    needs: [merge-a, merge-d]
+    uses: ./.github/workflows/scan-images.yml
+    with:
+      tags: '["d"]'
+      digests: ${{ needs.merge-a.outputs.digests }}
+  # e was merged into civikitchen-cli; this scans the civikitchen package.
+  scan-e:
+    needs: merge-e
+    uses: ./.github/workflows/scan-images.yml
+    with:
+      tags: '["e"]'
+      digests: ${{ needs.merge-e.outputs.digests }}
+  test-a:
+    needs: merge-a
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo test
+  after-scan:
+    needs: scan-a
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo after
+  promote-resolved:
+    needs: [test-a, merge-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-unresolved:
+    needs: test-a
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo promote
+  promote-waits-for-scan:
+    needs: [test-a, merge-a, scan-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-waits-transitively:
+    needs: [after-scan, merge-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-other-family:
+    needs: [test-a, merge-b]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-b.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-indirect-merge:
+    needs: test-a
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-not-a-merge:
+    needs: [test-a, merge-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.test-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-unscanned:
+    needs: merge-c
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [c]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-c.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh c
+  promote-scan-other-digests:
+    needs: merge-d
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [d]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-d.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh d
+  promote-other-package:
+    needs: merge-e
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [e]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-e.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh e
+  promote-always:
+    needs: [test-a, merge-a]
+    if: always()
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-not-cancelled:
+    needs: [test-a, merge-a]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a
+  promote-candidate-tag:
+    needs: [test-a, merge-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a]
+    steps:
+      - env:
+          IMG: ghcr.io/owner/civikitchen:${{ matrix.tag }}
+        run: docker buildx imagetools create -t "$IMG" "$IMG-$GITHUB_SHA"
+  promote-wider-matrix:
+    needs: [test-a, merge-a]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        tag: [a, c]
+    steps:
+      - env:
+          DIGEST: ${{ fromJSON(needs.merge-a.outputs.digests)[matrix.tag] }}
+        run: promote-digest.sh a

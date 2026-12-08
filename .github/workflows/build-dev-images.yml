@@ -384,8 +384,8 @@ jobs:
           bash tests/ckcreate/e2e-ckcreate.sh "$IMG"
 
   promote-standalone:
-    # Stable tags move only after the tests and the scan, onto the scanned digest.
-    needs: [resolve-civicrm, smoke-test-standalone, e2e-test-standalone, database-compat-standalone, scenario-test-standalone, scaffold-test-standalone, scan-standalone]
+    # Stable tags move only after the tests, onto the digest merge resolved.
+    needs: [resolve-civicrm, merge-standalone, smoke-test-standalone, e2e-test-standalone, database-compat-standalone, scenario-test-standalone, scaffold-test-standalone]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -409,16 +409,16 @@ jobs:
           persist-credentials: false
 
       # Consumers pin the minor tag (:standalone-6.17); the exact tag freezes a patch.
-      - name: Promote the scanned candidate to stable tags
+      - name: Promote the tested candidate to stable tags
         env:
           VERSION: ${{ matrix.version }}
-          DIGEST: ${{ fromJSON(needs.scan-standalone.outputs.digests)[matrix.version] }}
+          DIGEST: ${{ fromJSON(needs.merge-standalone.outputs.digests)[matrix.version] }}
         run: .github/scripts/promote-digest.sh "standalone-${VERSION}" "standalone-${VERSION%.*}"
 
       - name: Alias :standalone and :standalone-latest onto the current stable
         if: matrix.version == needs.resolve-civicrm.outputs.stable
         env:
-          DIGEST: ${{ fromJSON(needs.scan-standalone.outputs.digests)[matrix.version] }}
+          DIGEST: ${{ fromJSON(needs.merge-standalone.outputs.digests)[matrix.version] }}
         run: .github/scripts/promote-digest.sh standalone standalone-latest
 
   standalone-demo:
@@ -440,8 +440,8 @@ jobs:
       civicrm_version: ${{ needs.resolve-civicrm.outputs.stable }}
       civicrm_build_version: ${{ needs.resolve-civicrm.outputs.minor }}
 
-  # Trivy over this run's standalone candidates, beside the tests; promote
-  # waits for it (scan-images.yml). The demo scans inside build-demo-images.yml.
+  # Trivy over this run's standalone candidates, beside the tests; a report
+  # promote does not wait for (scan-images.yml). The demo scans in build-demo-images.yml.
   scan-standalone:
     needs: [resolve-civicrm, merge-standalone]
     permissions:
@@ -451,6 +451,7 @@ jobs:
     with:
       prefix: standalone-
       tags: ${{ needs.resolve-civicrm.outputs.standalone_versions }}
+      digests: ${{ needs.merge-standalone.outputs.digests }}
 
   monorepo-self-test:
     # The self-test runs the ck* tools baked into :standalone, so it waits for
@@ -461,7 +462,7 @@ jobs:
     uses: ./.github/workflows/monorepo-self-test.yml
 
   # The checkout-free ck image (docker/cli/Dockerfile, target cli) as
-  # civikitchen-cli: built per arch, merged, scanned, smoke-tested, promoted to :latest.
+  # civikitchen-cli: built per arch, merged, smoke-tested, promoted to :latest, scanned.
   build-cli:
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -527,9 +528,10 @@ jobs:
     with:
       package: civikitchen-cli
       tags: '["latest"]'
+      digests: ${{ needs.merge-cli.outputs.digests }}
 
   promote-cli:
-    needs: [merge-cli, scan-cli]
+    needs: merge-cli
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -555,24 +557,24 @@ jobs:
 
       - name: Smoke test (ck's usage, as the runner's user)
         env:
-          DIGEST: ${{ fromJSON(needs.scan-cli.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge-cli.outputs.digests)[matrix.tag] }}
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -e CK_USER="$(id -u):$(id -g)" "${IMAGE_PREFIX}@${DIGEST}" run --help
 
       - name: The host commands find every PHP function and class they use
         env:
-          DIGEST: ${{ fromJSON(needs.scan-cli.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge-cli.outputs.digests)[matrix.tag] }}
         run: >-
           docker run --rm --entrypoint php -v "$PWD/tests/images:/check:ro" "${IMAGE_PREFIX}@${DIGEST}"
           /check/cli-extensions.php /opt/civikitchen/toolbelt/lib/php/src
           'Cli\AbCommand' 'Cli\RunCommand' 'Cli\BisectCommand' 'Cli\DemoCommand' 'Cli\PlaywrightCommand'
 
-      - name: Promote the scanned candidate to :latest
+      - name: Promote the tested candidate to :latest
         env:
-          DIGEST: ${{ fromJSON(needs.scan-cli.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge-cli.outputs.digests)[matrix.tag] }}
         run: .github/scripts/promote-digest.sh latest
 
   # docker/civiproxy/Dockerfile as :civiproxy, the CiviProxy for extension
-  # stacks: built per arch, merged, scanned, smoke-tested, promoted.
+  # stacks: built per arch, merged, smoke-tested, promoted, scanned.
   build-civiproxy:
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -635,9 +637,10 @@ jobs:
     uses: ./.github/workflows/scan-images.yml
     with:
       tags: '["civiproxy"]'
+      digests: ${{ needs.merge-civiproxy.outputs.digests }}
 
   promote-civiproxy:
-    needs: [merge-civiproxy, scan-civiproxy]
+    needs: merge-civiproxy
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -661,17 +664,17 @@ jobs:
 
       - name: Smoke test (config guard, page, APIv4 relay to a stub target)
         env:
-          DIGEST: ${{ fromJSON(needs.scan-civiproxy.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge-civiproxy.outputs.digests)[matrix.tag] }}
         run: bash tests/images/smoke-test-civiproxy.sh "${IMAGE_PREFIX}@${DIGEST}"
 
-      - name: Promote the scanned candidate to :civiproxy
+      - name: Promote the tested candidate to :civiproxy
         env:
-          DIGEST: ${{ fromJSON(needs.scan-civiproxy.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge-civiproxy.outputs.digests)[matrix.tag] }}
         run: .github/scripts/promote-digest.sh civiproxy
 
   notify-scheduled-failure:
     # A failed daily run otherwise goes unseen: promote keeps the last good tags.
-    # failure() is transitive over needs; the scans are listed for base-image CVEs.
+    # failure() is transitive over needs; the scans are listed for new CVEs.
     needs: [promote-standalone, database-compat-extended, standalone-demo, scan-standalone, monorepo-self-test, scan-cli, promote-cli, scan-civiproxy, promote-civiproxy]
     if: github.event_name == 'schedule' && failure()
     runs-on: ubuntu-24.04

@@ -1,8 +1,9 @@
-# Exceptions for the image scan in .github/workflows/build-dev-images.yml,
-# passed with `--ignorefile` (gate: --ignore-unfixed --severity HIGH,CRITICAL).
+# Exceptions for the image scan in .github/workflows/scan-images.yml, passed
+# with `--ignorefile` (scan: --ignore-unfixed --severity HIGH,CRITICAL). A red
+# scan does not hold promotion; the daily run opens an issue.
 #
 # Every entry needs a `statement` and an `expired_at`; trivy drops an expired
-# entry and the gate goes red until it is renewed or deleted. `paths` scopes an
+# entry and the scan goes red until it is renewed or deleted. `paths` scopes an
 # entry so it cannot also excuse a copy in toolbelt/oxlint or toolbelt/oxfmt.
 
 vulnerabilities:

@@ -66,7 +66,7 @@ pinned: v1, main or a SHA.
 
 A release builds nothing. The release workflow attaches the release tags to
 the digest each moving tag points at, so a released image has already passed
-its tests and vulnerability scan before promotion. A release can therefore
+its tests before promotion. A release can therefore
 only ship image content that is already live.
 
 | Images | Built by | In a release |
@@ -117,7 +117,8 @@ exists:
 - the tag is free locally and on origin;
 - the changelog and ckinit tests pass;
 - the newest *Build Dev Images* run at or after the newest commit touching
-  the image paths succeeded. The run the push started counts.
+  the image paths succeeded, or failed only in its trivy scan jobs, which
+  report and do not gate. The run the push started counts.
 
 Without `--apply` it only reports.
 

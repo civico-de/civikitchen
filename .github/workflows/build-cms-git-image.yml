@@ -110,7 +110,7 @@ jobs:
       tags: ${{ format('[{0}]', toJSON(inputs.tag)) }}
 
   # The dev-tools and boot tests of Build CMS Images' smoke-test-buildkit.
-  # Not Trivy-scanned: only core's own tree differs from the scanned stable images.
+  # Not Trivy-scanned: the stable images' daily scan reports on the same base and tools.
   smoke-test:
     needs: merge
     runs-on: ${{ matrix.runner }}

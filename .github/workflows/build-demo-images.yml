@@ -1,4 +1,4 @@
-# Build, test, scan and promote single-container demo images (embedded MariaDB,
+# Build, test, promote and scan single-container demo images (embedded MariaDB,
 # baked demo data) from the docker/buildkit/Dockerfile `demo` target. Called by
 # build-dev-images.yml (standalone-demo) and build-cms-images.yml (CMS flavors).
 #
@@ -162,8 +162,8 @@ jobs:
 
   promote:
     # Stable demo tags only move once the candidates passed the smoke tests
-    # (including the runtime profile legs) and the scan, onto the scanned digest.
-    needs: [smoke-test, scan]
+    # (including the runtime profile legs), onto the digest merge resolved.
+    needs: [merge, smoke-test]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -186,10 +186,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Promote the scanned candidate to its stable tag
+      - name: Promote the tested candidate to its stable tag
         env:
           TAG: ${{ matrix.tag }}
-          DIGEST: ${{ fromJSON(needs.scan.outputs.digests)[matrix.tag] }}
+          DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.tag] }}
         run: .github/scripts/promote-digest.sh "$TAG"
 
   scan:
@@ -200,3 +200,4 @@ jobs:
     uses: ./.github/workflows/scan-images.yml
     with:
       tags: ${{ toJSON(fromJSON(inputs.variants).*.name) }}
+      digests: ${{ needs.merge.outputs.digests }}

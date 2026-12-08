@@ -278,9 +278,9 @@ jobs:
         run: bash tests/scenario/boot-scenario.sh "$IMG"
 
   promote-buildkit:
-    # Stable tags only move once the candidate passed the tests and the scan,
-    # onto the scanned digest.
-    needs: [resolve-civicrm, e2e-test-buildkit, scenario-test-buildkit, scan-buildkit]
+    # Stable tags only move once the candidate passed the tests, onto the
+    # digest merge resolved. The scan reports beside them.
+    needs: [resolve-civicrm, merge-buildkit, e2e-test-buildkit, scenario-test-buildkit]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -304,11 +304,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Promote the scanned candidate to stable tags
+      - name: Promote the tested candidate to stable tags
         env:
           VARIANT: ${{ matrix.variant }}
           PHP: ${{ matrix.php }}
-          DIGEST: ${{ fromJSON(needs.scan-buildkit.outputs.digests)[matrix.variant] }}
+          DIGEST: ${{ fromJSON(needs.merge-buildkit.outputs.digests)[matrix.variant] }}
         run: .github/scripts/promote-digest.sh "$VARIANT" "$VARIANT-php$PHP"
 
   scan-buildkit:
@@ -319,6 +319,7 @@ jobs:
     uses: ./.github/workflows/scan-images.yml
     with:
       tags: ${{ needs.resolve-civicrm.outputs.families }}
+      digests: ${{ needs.merge-buildkit.outputs.digests }}
 
   cms-demo:
     needs: resolve-civicrm

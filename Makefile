@@ -118,7 +118,7 @@ help: ## Show this help
 
 # --- the fast loop -----------------------------------------------------------
 
-test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-scanned test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-stage-releases test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
+test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-resolved test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-stage-releases test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
 
 test-shared-php-coverage: $(PHPUNIT) $(VENDOR_STAMP) ## Shared PHP unit tests and measured line-coverage floor
 	if command -v phpdbg >/dev/null 2>&1; then \
@@ -303,10 +303,10 @@ test-image-wiring: $(VENDOR_STAMP) ## Stack images reach compose only through th
 test-apt-cache-key: ## Every apt-get upgrade layer is keyed on the Debian archive indexes
 	bash tests/parity/test-apt-cache-key.sh
 
-test-promote-scanned: $(VENDOR_STAMP) ## Every image promote job waits for the scan of its own candidates
-	bash tests/parity/test-promote-scanned.sh
+test-promote-resolved: $(VENDOR_STAMP) ## Every image promote job publishes its own resolved digests, without waiting for the scan
+	bash tests/parity/test-promote-resolved.sh
 
-test-promote-digest: ## Scan resolves each candidate digest once; promote publishes exactly that digest
+test-promote-digest: ## Merge resolves each candidate digest once; promote publishes exactly that digest
 	bash tests/parity/test-promote-digest.sh
 
 test-stack-image: ## stack-image.sh: policy.civicrm or the image input, never both

@@ -415,14 +415,17 @@ the CMS flavors and their demos rebuild daily or on a manual dispatch of
 
 Images are tested, then promoted
 ([ADR-0014](adr/0014-images-are-tested-then-promoted.md)): a build that
-fails the boot tests or the vulnerability scan (trivy, fixable HIGH and
-CRITICAL findings) never reaches the stable tags. Promotion publishes the
-digest the scan passed; the tests pull the candidate tag, so re-running a
-failed run's jobs after a later run rebuilt the same commit tests that newer
-build. Start a fresh run instead. The daily run
-skips the layer cache, so Debian security updates arrive within a day; a
-dispatch with `no_cache` set does the same at once, e.g. when the scan blocks
-a release on a package Debian has already fixed.
+fails the boot tests never reaches the stable tags. Promotion publishes the
+candidate digest resolved after the merge; the tests pull the candidate tag,
+so re-running a failed run's jobs after a later run rebuilt the same commit
+tests that newer build. Start a fresh run instead.
+
+The vulnerability scan (trivy, fixable HIGH and CRITICAL findings) reports on
+that same digest and does not hold promotion or a release: these are dev
+images, and a finding is fixed when it shows up. A red scan turns the run red,
+and on the daily run opens an issue. The daily run skips the layer cache, so
+Debian security updates arrive within a day; a dispatch with `no_cache` set
+does the same at once.
 
 The image builds keep their layer cache in the GHCR package
 `civikitchen-buildcache`, one tag per image and architecture, outside the

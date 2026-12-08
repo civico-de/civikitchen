@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Changed
+
+- **A vulnerability finding no longer holds back the images.** The trivy scan
+  still runs on every candidate and turns the run red, but the stable tags and
+  releases move on once the tests pass; the daily run opens an issue for the
+  finding instead.
+
 ### Added
 
 - `ck preview` starts a local site from an extension checkout using its dev image.

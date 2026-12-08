@@ -59,8 +59,20 @@ run=$(gh run list -R "$repo" --workflow build-dev-images.yml \
 [ -n "$run" ] || die "no Build Dev Images run for image commit ${image_sha}: push it or start one with 'gh workflow run build-dev-images.yml -R ${repo}'"
 read -r _ run_id run_event run_status run_conclusion _ <<<"$run"
 [ "$run_status" = completed ] || die "newest Build Dev Images run ${run_id} for ${image_sha} is ${run_status}"
-[ "$run_conclusion" = success ] || die "newest Build Dev Images run ${run_id} for ${image_sha} concluded ${run_conclusion}"
-ok "Build Dev Images run ${run_id} (${run_event}) is green for image commit ${image_sha}"
+if [ "$run_conclusion" = failure ]; then
+  # A red trivy job reports findings; it holds neither promotion nor a release.
+  jobs=$(gh run view "$run_id" -R "$repo" --json jobs \
+    --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.conclusion)\t\(.name)"')
+  [ -n "$jobs" ] || die "run ${run_id} concluded failure, but no failed job could be read"
+  blocking=$(grep -vE $'^failure\t(.* / )?trivy \\(' <<<"$jobs" || true)
+  [ -z "$blocking" ] || die "newest Build Dev Images run ${run_id} for ${image_sha} concluded failure:"$'\n'"${blocking}"
+  echo "note: run ${run_id} has failed trivy jobs (findings or a scan error); fix them in a follow-up:"$'\n'"${jobs}" >&2
+  ok "Build Dev Images run ${run_id} (${run_event}) is green but for trivy for image commit ${image_sha}"
+elif [ "$run_conclusion" = success ]; then
+  ok "Build Dev Images run ${run_id} (${run_event}) is green for image commit ${image_sha}"
+else
+  die "newest Build Dev Images run ${run_id} for ${image_sha} concluded ${run_conclusion}"
+fi
 
 if [ "$apply" != --apply ]; then
   echo "dry run: would tag ${head} as ${tag} and push it to origin (pass --apply)"

@@ -7,14 +7,19 @@ trap 'rm -rf "${work}"' EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# gh shim: prints the run fixture verbatim, so the newest-run selection under
-# test is the script's, not jq's.
+# gh shim: `run list` prints the run fixture verbatim, so the newest-run
+# selection under test is the script's, not jq's; `run view` applies the
+# script's own --jq to the jobs fixture.
 mkdir -p "${work}/bin"
 cat > "${work}/bin/gh" <<SHIM
 #!/bin/bash
 [ "\$1" = run ] || { echo "unexpected gh call: \$*" >&2; exit 1; }
-printf '%s\n' "\$*" > "${work}/gh.args"
-cat "${work}/runs"
+case "\$2" in
+  list) printf '%s\n' "\$*" > "${work}/gh.args"; cat "${work}/runs" ;;
+  view) while [ "\$#" -gt 0 ] && [ "\$1" != --jq ]; do shift; done
+        jq -r "\$2" "${work}/jobs.json" ;;
+  *) echo "unexpected gh call: \$*" >&2; exit 1 ;;
+esac
 SHIM
 chmod +x "${work}/bin/gh"
 export PATH="${work}/bin:${PATH}"
@@ -104,7 +109,28 @@ expect_fail 1 "tag v1.2.3 exists locally" 1.2.3
 git tag -d v1.2.3 >/dev/null
 
 runs "${red}"
+jobs_fixture() { # <conclusion>:<name> ...
+  local j; for j in "$@"; do jq -n --arg c "${j%%:*}" --arg n "${j#*:}" '{conclusion: $c, name: $n}'; done |
+    jq -s '{jobs: .}' > "${work}/jobs.json"
+}
+jobs_fixture 'success:smoke-test-standalone (6.21.1)' 'failure:e2e-test-standalone' 'skipped:promote-standalone (6.21.1)'
 expect_fail 1 'run 222 for .* concluded failure' 1.2.3
+grep -q 'e2e-test-standalone' "${work}/out" || { cat "${work}/out" >&2; fail "the failed test job is not named"; }
+# A red trivy job, in a direct or a nested scan call, does not hold the release.
+jobs_fixture 'success:smoke-test-standalone (6.21.1)' 'success:promote-standalone (6.21.1)' \
+  'failure:scan-standalone / trivy (6.21.1, linux/amd64)' 'failure:standalone-demo / scan / trivy (standalone-demo, linux/arm64)'
+release 1.2.3 || { cat "${work}/out" >&2; fail "trivy findings held the release"; }
+grep -q 'run 222 (workflow_dispatch) is green but for trivy' "${work}/out" || { cat "${work}/out" >&2; fail "trivy pass not reported"; }
+grep -q 'standalone-demo / scan / trivy' "${work}/out" || { cat "${work}/out" >&2; fail "trivy findings not listed"; }
+# Only failed trivy jobs pass: a cancelled one, or a job that only looks alike, does not.
+for other in 'cancelled:scan-standalone / trivy (6.21.1, linux/amd64)' 'failure:trivy-db-update' 'failure:scan-standalone / trivyx (6.21.1)'; do
+  jobs_fixture 'failure:scan-standalone / trivy (6.21.1, linux/arm64)' "${other}"
+  expect_fail 1 'run 222 for .* concluded failure' 1.2.3
+done
+# A failed run whose jobs cannot be read is not a pass.
+jobs_fixture
+expect_fail 1 'no failed job could be read' 1.2.3
+jobs_fixture 'failure:e2e-test-standalone'
 runs "2024-01-01T10:00:00Z 333 schedule in_progress  ${image_sha}"
 expect_fail 1 'run 333 for .* is in_progress' 1.2.3
 : > "${work}/runs"

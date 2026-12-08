@@ -1,6 +1,6 @@
 # Trivy scan of this run's candidate images, one job per image and platform.
-# A promotion gate: promote publishes exactly the `digests` resolved and
-# scanned here, never a re-read tag.
+# A report, not a gate: promote does not wait for it. A finding turns the job
+# red, and the daily run's failure notification opens an issue.
 name: Scan candidate images
 
 on:
@@ -20,10 +20,10 @@ on:
         description: The GHCR package, e.g. civikitchen-cli.
         type: string
         default: civikitchen
-    outputs:
       digests:
-        description: JSON object tag -> the digest scanned; promote publishes these.
-        value: ${{ jobs.resolve.outputs.digests }}
+        description: merge-manifest.yml's `digests` output for the same tags.
+        required: true
+        type: string
 
 # A called workflow does not inherit `env`; derived again as in merge-manifest.yml.
 env:
@@ -33,36 +33,9 @@ permissions:
   contents: read
 
 jobs:
-  resolve:
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: read
-    outputs:
-      digests: ${{ steps.resolve.outputs.digests }}
-    steps:
-      - name: Checkout (for the resolve script)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Resolve the candidate digests
-        id: resolve
-        env:
-          TAGS: ${{ inputs.tags }}
-          PREFIX: ${{ inputs.prefix }}
-          SHA: ${{ github.sha }}
-        run: .github/scripts/resolve-candidate-digests.sh
-
   scan:
-    needs: resolve
+    # scripts/release.sh recognises a red scan by this name.
+    name: trivy (${{ matrix.tag }}, ${{ matrix.platform }})
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -92,20 +65,20 @@ jobs:
       - name: Install trivy
         run: .github/scripts/install-trivy.sh
 
-      # The gate scans the digest `resolve` pinned. --scanners vuln: the secret
-      # scanner would block on findings --ignore-unfixed cannot apply to.
-      # trivyignore.yaml is named explicitly: trivy auto-loads only .trivyignore.
-      - name: Scan the published image (gate)
+      # Scans the digest merge-manifest.yml resolved, the one promote publishes.
+      # --scanners vuln: the secret scanner reports findings --ignore-unfixed
+      # cannot filter. trivyignore.yaml is named: trivy auto-loads only .trivyignore.
+      - name: Scan the candidate (fixable HIGH and CRITICAL)
         env:
-          IMAGE_REF: ${{ env.IMAGE_PREFIX }}@${{ fromJSON(needs.resolve.outputs.digests)[matrix.tag] }}
+          IMAGE_REF: ${{ env.IMAGE_PREFIX }}@${{ fromJSON(inputs.digests)[matrix.tag] }}
           PLATFORM: ${{ matrix.platform }}
-        run: .github/scripts/trivy-scan-gate.sh
+        run: .github/scripts/trivy-scan.sh
 
-      # Unfiltered, exit code 0, into the job summary; runs when the gate is red too.
+      # Unfiltered, exit code 0, into the job summary; runs when the scan is red too.
       - name: Full report into the job summary
         if: ${{ !cancelled() }}
         env:
-          IMAGE_REF: ${{ env.IMAGE_PREFIX }}@${{ fromJSON(needs.resolve.outputs.digests)[matrix.tag] }}
+          IMAGE_REF: ${{ env.IMAGE_PREFIX }}@${{ fromJSON(inputs.digests)[matrix.tag] }}
           IMAGE: ${{ inputs.prefix }}${{ matrix.tag }}-${{ github.sha }}
           PLATFORM: ${{ matrix.platform }}
         run: .github/scripts/trivy-report-summary.sh
