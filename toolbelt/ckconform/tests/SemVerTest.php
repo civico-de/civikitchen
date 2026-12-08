@@ -31,6 +31,24 @@ final class SemVerTest extends TestCase
         self::assertLessThan(0, SemVer::compare('99999999999999999999.0.0', '100000000000000000000.0.0'));
     }
 
+    public function testAlphaCountersKeepCountingPastNine(): void
+    {
+        // Alphanumeric identifiers compare in natural order, not ASCII: pure
+        // ASCII reads `alpha10` below `alpha9` (the `1` of `10` sorts before
+        // the `9`), which breaks the release series people actually write.
+        $ordered = [
+            '1.0.0-alpha8', '1.0.0-alpha9', '1.0.0-alpha9.1', '1.0.0-alpha10',
+            '1.0.0-alpha11', '1.0.0-alpha100', '1.0.0-beta9', '1.0.0-beta10',
+            '1.0.0-rc8', '1.0.0-rc9', '1.0.0-rc10', '1.0.0',
+        ];
+        foreach ($ordered as $i => $lower) {
+            foreach (array_slice($ordered, $i + 1) as $higher) {
+                self::assertLessThan(0, SemVer::compare($lower, $higher), "{$lower} < {$higher}");
+                self::assertGreaterThan(0, SemVer::compare($higher, $lower), "{$higher} > {$lower}");
+            }
+        }
+    }
+
     public function testRejectsWhatIsNotSemver(): void
     {
         foreach (['1.0', '2.2.7.1', '01.0.0', '1.0.0-01', '1.0.0-', 'v1.0.0', ''] as $version) {

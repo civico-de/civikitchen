@@ -19,6 +19,17 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - `ck preview` starts a local site from an extension checkout using its dev image.
   A preview can supply sample data and link directly to the screen to try.
 
+### Fixed
+
+- **Pre-release identifiers with an embedded counter now sort naturally.**
+  `SemVer::compare` read a single alphanumeric identifier in ASCII order, so
+  `1.0.0-alpha10` fell below `1.0.0-alpha9` (the `1` of `10` sorts before the
+  `9`) and a release series counting `alpha9` → `alpha9.1` → `alpha10` failed
+  the changelog order check and the tag coherence check. Alphanumeric
+  identifiers now compare their digit runs as numbers; identifiers without
+  digit runs and the whole §11 example chain are unchanged, and the order now
+  agrees with composer/semver, the resolver dependency installs run through.
+
 ## [1.78.0] - 2026-12-05
 
 ### Added

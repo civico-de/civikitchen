@@ -5,8 +5,17 @@ declare(strict_types=1);
 namespace CiviKitchen\Toolbelt\Version;
 
 /**
- * SemVer 2.0 precedence (semver.org §11). version_compare() is not it: it
- * reads `alpha.10` below `alpha.2` and `1.0.0-rc` equal to `1.0.0rc`.
+ * SemVer 2.0 precedence (semver.org §11) with one deliberate deviation:
+ * alphanumeric pre-release identifiers compare in natural order, so an
+ * embedded counter keeps counting past nine (`alpha9` < `alpha9.1` <
+ * `alpha10`). Pure ASCII order would read `alpha10` below `alpha9`, because
+ * the `1` of `10` sorts before the `9`. That breaks the dotted-free release
+ * series people actually write, and it disagrees with composer/semver, the
+ * resolver CiviCRM installs through, which orders `alpha10` above `alpha9`.
+ * Identifiers without digit runs (`alpha`, `beta`, `rc`) are unaffected, so
+ * the §11 example chain still holds. version_compare() is not the fallback:
+ * it reads `1.0.0-rc` equal to `1.0.0rc` and collapses `.` separators the
+ * spec keeps.
  */
 final class SemVer
 {
@@ -65,7 +74,59 @@ final class SemVer
             return $aNumeric ? -1 : 1;
         }
 
-        return strcmp($a, $b) <=> 0;
+        return self::compareNatural($a, $b);
+    }
+
+    /**
+     * Natural order: walk both strings, compare digit runs as numbers and
+     * single characters otherwise. A digit run at the position where the
+     * other string has a character sorts below it, mirroring the
+     * numeric-below-alphanumeric rule; a string that runs out first is below.
+     */
+    private static function compareNatural(string $a, string $b): int
+    {
+        $lengthA = strlen($a);
+        $lengthB = strlen($b);
+        $i = 0;
+        $j = 0;
+        while ($i < $lengthA && $j < $lengthB) {
+            $aDigit = ctype_digit($a[$i]);
+            $bDigit = ctype_digit($b[$j]);
+            if ($aDigit !== $bDigit) {
+                return $aDigit ? -1 : 1;
+            }
+            if ($aDigit) {
+                $endA = self::digitRunEnd($a, $i);
+                $endB = self::digitRunEnd($b, $j);
+                $order = self::compareNumeric(
+                    substr($a, $i, $endA - $i),
+                    substr($b, $j, $endB - $j)
+                );
+                if ($order !== 0) {
+                    return $order;
+                }
+                $i = $endA;
+                $j = $endB;
+            } else {
+                if ($a[$i] !== $b[$j]) {
+                    return strcmp($a[$i], $b[$j]) <=> 0;
+                }
+                $i++;
+                $j++;
+            }
+        }
+
+        return ($lengthA - $i) <=> ($lengthB - $j);
+    }
+
+    private static function digitRunEnd(string $s, int $start): int
+    {
+        $length = strlen($s);
+        $i = $start;
+        while ($i < $length && ctype_digit($s[$i])) {
+            $i++;
+        }
+        return $i;
     }
 
     /** Digit strings without leading zeros, of any length: longer is larger. */
