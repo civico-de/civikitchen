@@ -80,6 +80,16 @@ vulnerabilities:
       node-tar in npm's bundled tree; same reasoning and deletion as CVE-2026-140234.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-140229
+    paths:
+      - "usr/lib/node_modules/npm/**"
+    statement: >-
+      node-tar lets zlib inflate attacker-controlled input before
+      maxDecompressionRatio applies (fixed in tar 8.0.0); the worst case is a
+      killed npm install in a dev container. Same reasoning and deletion as
+      CVE-2026-140234.
+    expired_at: 2027-01-31
+
   - id: CVE-2026-140230
     paths:
       - "usr/lib/node_modules/npm/**"
@@ -337,6 +347,16 @@ vulnerabilities:
       cross-spawn, so a regression there surfaces. Recheck after a buildkit rebuild.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-137197
+    paths:
+      - "home/buildkit/buildkit/**"
+    statement: >-
+      cross-spawn 4.0.2, same civicrm-cv -> child-process-promise chain as
+      CVE-2026-137199. The command injection needs Windows, where cross-spawn
+      runs commands through cmd.exe; these images run Linux. Scoped like
+      CVE-2026-137199. Recheck after a buildkit rebuild.
+    expired_at: 2027-01-31
+
   - id: CVE-2026-137200
     paths:
       - "home/buildkit/buildkit/**"
@@ -345,6 +365,16 @@ vulnerabilities:
       client sending a crafted upgrade request to a listening engine.io server;
       only hand-run karma starts one, on the developer's own machine, never the
       served site. Recheck after a buildkit rebuild; 6.6.12 clears it.
+    expired_at: 2027-01-31
+
+  - id: CVE-2026-144306
+    paths:
+      - "home/buildkit/buildkit/**"
+    statement: >-
+      engine.io 6.6.11 via karma@6.4.4 -> socket.io@4.8.0. The memory
+      exhaustion needs chunked polling POSTs to a listening engine.io server;
+      only hand-run karma starts one, never the served site. Recheck after a
+      buildkit rebuild; 6.6.13 clears it and CVE-2026-137200.
     expired_at: 2027-01-31
 
   - id: CVE-2026-140009
