@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.79.0] - 2026-12-08
+
 ### Changed
 
 - **A vulnerability finding no longer holds back the images.** The trivy scan
@@ -3389,7 +3391,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.78.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.79.0...HEAD
+[1.79.0]: https://github.com/civico-de/civikitchen/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/civico-de/civikitchen/compare/v1.77.3...v1.78.0
 [1.77.3]: https://github.com/civico-de/civikitchen/compare/v1.77.2...v1.77.3
 [1.77.2]: https://github.com/civico-de/civikitchen/compare/v1.77.1...v1.77.2
