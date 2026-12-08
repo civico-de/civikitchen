@@ -80,6 +80,25 @@ vulnerabilities:
       node-tar in npm's bundled tree; same reasoning and deletion as CVE-2026-140234.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-140118
+    paths:
+      - "usr/lib/node_modules/npm/**"
+    statement: >-
+      node-tar's async extraction of an archive with a deeply nested linkpath
+      allocates quadratically in PathReservations.getDirs() (fixed in tar
+      8.0.0); the worst case is a killed npm install in a dev container. Same
+      reasoning and deletion as CVE-2026-140234.
+    expired_at: 2027-01-31
+
+  - id: CVE-2026-140119
+    paths:
+      - "usr/lib/node_modules/npm/**"
+    statement: >-
+      node-tar's async Unpack reaches the same quadratic getDirs() path as
+      CVE-2026-140118 (fixed in tar 8.0.0); the worst case is a killed npm
+      install in a dev container. Same reasoning and deletion as CVE-2026-140234.
+    expired_at: 2027-01-31
+
   - id: CVE-2026-140229
     paths:
       - "usr/lib/node_modules/npm/**"
