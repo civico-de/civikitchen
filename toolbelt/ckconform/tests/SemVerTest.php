@@ -49,6 +49,17 @@ final class SemVerTest extends TestCase
         }
     }
 
+    public function testZeroPaddedCountersCompareByValue(): void
+    {
+        // Alphanumeric identifiers may carry leading zeros; `alpha01` is counter 1.
+        self::assertLessThan(0, SemVer::compare('1.0.0-alpha01', '1.0.0-alpha2'));
+        self::assertLessThan(0, SemVer::compare('1.0.0-alpha09', '1.0.0-alpha10'));
+        self::assertGreaterThan(0, SemVer::compare('1.0.0-alpha002', '1.0.0-alpha1'));
+        // Equal value, different spelling: ordered, never equal.
+        self::assertLessThan(0, SemVer::compare('1.0.0-alpha01', '1.0.0-alpha1'));
+        self::assertGreaterThan(0, SemVer::compare('1.0.0-alpha1', '1.0.0-alpha01'));
+    }
+
     public function testRejectsWhatIsNotSemver(): void
     {
         foreach (['1.0', '2.2.7.1', '01.0.0', '1.0.0-01', '1.0.0-', 'v1.0.0', ''] as $version) {

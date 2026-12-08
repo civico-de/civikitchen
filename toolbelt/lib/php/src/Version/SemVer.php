@@ -78,10 +78,10 @@ final class SemVer
     }
 
     /**
-     * Natural order: walk both strings, compare digit runs as numbers and
-     * single characters otherwise. A digit run at the position where the
-     * other string has a character sorts below it, mirroring the
-     * numeric-below-alphanumeric rule; a string that runs out first is below.
+     * Natural order: walk both strings, compare digit runs by value (leading
+     * zeros dropped) and single characters otherwise. A digit run where the
+     * other string has a character sorts below it; a string that runs out
+     * first is below; equal values spelled differently fall back to ASCII.
      */
     private static function compareNatural(string $a, string $b): int
     {
@@ -99,8 +99,8 @@ final class SemVer
                 $endA = self::digitRunEnd($a, $i);
                 $endB = self::digitRunEnd($b, $j);
                 $order = self::compareNumeric(
-                    substr($a, $i, $endA - $i),
-                    substr($b, $j, $endB - $j)
+                    ltrim(substr($a, $i, $endA - $i), '0'),
+                    ltrim(substr($b, $j, $endB - $j), '0')
                 );
                 if ($order !== 0) {
                     return $order;
@@ -116,7 +116,7 @@ final class SemVer
             }
         }
 
-        return ($lengthA - $i) <=> ($lengthB - $j);
+        return (($lengthA - $i) <=> ($lengthB - $j)) ?: strcmp($a, $b) <=> 0;
     }
 
     private static function digitRunEnd(string $s, int $start): int
