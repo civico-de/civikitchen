@@ -118,7 +118,7 @@ help: ## Show this help
 
 # --- the fast loop -----------------------------------------------------------
 
-test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-resolved test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-stage-releases test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
+test: test-shared-php-coverage test-ckconform test-phpstan test-mago-ext test-mago-stubs test-rector test-ckinit test-example-template test-ckcreate test-ckcivix test-ckmodernize test-ck test-ckboot test-composer-deps test-profiles test-scenario test-provision test-core-patches test-ckcoretest test-ck-headless test-ck-headless-phpstan test-phpstan-bootstrap test-ckcommon-git test-missing-tool test-compose-isolation test-concurrency-groups test-matrix-legs test-sibling-wiring test-dist-build-wiring test-pre-checkout-workdir test-image-wiring test-apt-cache-key test-promote-resolved test-promote-digest test-composer-auth test-stack-image test-gitlab-mr-jobs test-sibling-checkout test-sibling-vendor test-sibling-build test-stage-releases test-database-matrix test-demo-basic-auth test-release-retag test-release-move-major-tag test-release-publish-flags test-release-mirror test-release-mirror-notes test-release-steps test-ci-gates-step test-release-script test-release-verify-images test-release-attach-cli test-vendored-paths test-vendor-assets test-template-format test-ckeslint test-ckcoverage test-make-phony test-make-downloads test-tool-locks test-shell-portability test-install-pcov test-install-trivy test-trivy-offline test-resolve-civicrm-stable test-resolve-civicrm-git test-cms-families test-changelog test-ckl10n test-extension-docs test-compose-config test-playwright-network test-stack-actions ## Run every fast test suite (no Docker daemon)
 
 test-shared-php-coverage: $(PHPUNIT) $(VENDOR_STAMP) ## Shared PHP unit tests and measured line-coverage floor
 	if command -v phpdbg >/dev/null 2>&1; then \
@@ -251,7 +251,7 @@ test-vendor-assets: | $(NODE) ## The managed vendor-assets.ts stages package.jso
 test-template-format: $(OXFMT_STAMP) ## The template's JS and TS pass ckfmt's oxfmt baseline, which extensions are checked against
 	bash tests/toolbelt/test-template-format.sh
 
-test-ckeslint: $(OXLINT_STAMP) $(VENDOR_STAMP) ## ckeslint: APIv4 contract rule and --core over fixtures
+test-ckeslint: $(OXLINT_STAMP) $(OXFMT_STAMP) $(VENDOR_STAMP) ## ckeslint: APIv4 contract rule and --core over fixtures
 	bash tests/toolbelt/test-ckeslint.sh
 
 test-ckcoverage: $(VENDOR_STAMP) ## ckcoverage temporary logs, coverage floor, tests opt-out
@@ -375,6 +375,9 @@ test-release-attach-cli: ## Release tags on civikitchen-cli: only a matching bui
 
 test-shell-portability: ## Shell portability lint accepts portable edits and rejects BSD-only sed -i
 	bash tests/parity/test-shell-portability.sh
+
+test-install-pcov: ## Reject corrupt coverage driver archives before installation
+	bash tests/parity/test-install-pcov.sh
 
 test-install-trivy: ## Trivy installer architecture selection and release checksum pins
 	bash tests/parity/test-install-trivy.sh

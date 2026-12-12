@@ -75,6 +75,8 @@ FROM php:${PHP_VERSION}-apache-bookworm
 ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /tmp/apt-index-security
 ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
 
+COPY docker/runtime/install-pcov.sh /tmp/install-pcov.sh
+
 # OS packages, Node 24, and the locales core's CRM_Core_I18n_LocaleTest needs.
 # pcov is loaded but disabled (enabled it costs ~30 % PHP CPU; ckcoverage turns
 # it on); xdebug is enabled by the entrypoint on XDEBUG_MODE. -dev headers are
@@ -92,7 +94,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
         libzip-dev libmagickwand-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" gd bcmath intl mysqli pdo_mysql zip soap opcache \
-    && pecl install imagick pcov xdebug \
+    && pecl install imagick xdebug \
+    && sh /tmp/install-pcov.sh && rm /tmp/install-pcov.sh \
     && docker-php-ext-enable imagick pcov \
     && echo 'pcov.enabled=0' >> "$PHP_INI_DIR/conf.d/docker-php-ext-pcov.ini" \
     && rm -rf /tmp/pear \

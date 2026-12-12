@@ -22,6 +22,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /tmp/apt-index-security
 ADD https://deb.debian.org/debian/dists/bookworm/InRelease /tmp/apt-index-main
 
+COPY docker/runtime/install-pcov.sh /tmp/install-pcov.sh
+
 # OS packages, Node 24 and the PHP extensions; pcov is loaded but disabled
 # (ckcoverage enables it), xdebug is enabled by the entrypoint on XDEBUG_MODE.
 # -dev headers are purged in the same layer, keeping the libraries the .so link.
@@ -38,7 +40,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && docker-php-ext-configure gd --with-jpeg --with-freetype \
     && docker-php-ext-install -j"$(nproc)" \
         pdo_mysql mysqli gd intl zip bcmath soap opcache \
-    && pecl install pcov xdebug \
+    && pecl install xdebug \
+    && sh /tmp/install-pcov.sh && rm /tmp/install-pcov.sh \
     && docker-php-ext-enable pcov \
     && echo 'pcov.enabled=0' >> "$PHP_INI_DIR/conf.d/docker-php-ext-pcov.ini" \
     && rm -rf /tmp/pear \
