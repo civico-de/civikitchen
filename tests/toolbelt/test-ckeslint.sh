@@ -123,6 +123,50 @@ status=0
 [ "$status" = 1 ] || fail "options.typeCheck in an own .oxlintrc.json should exit 1, got $status: $(cat "$work/tc-rc-on.out")"
 compare "$(expected "$work/tc")" "$(reported "$work/tc-rc-on.out" 'typescript\(TS[0-9]+\)')" own-config-type-check
 
+# The Playwright callback returns types alone. An extension commits the result
+# and ckeslint uses it without a browser in the lint job.
+mkdir -p "$work/settings"
+cp "$fixtures/../ckeslint-typecheck/"{info.xml,civikitchen.yaml} "$work/settings/"
+(
+  cd "$work/settings"
+  php "$root/toolbelt/bin/ckeslint" --settings-helper > settings.mjs
+  node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { crmSettings } from './settings.mjs';
+
+globalThis.window = { CRM: {
+  vars: { widget: { contact_id: 123, title: 'Synthetic' }, other: { ignored: 'unused' } },
+  crmWidget: { options: [{ enabled: true }, { enabled: false }] },
+} };
+assert.throws(() => crmSettings({ modules: ['vars'] }), /separately/);
+assert.throws(() => crmSettings({ vars: 'widget' }), /arrays/);
+window.CRM.dictionary = { '123': 'unused' };
+assert.throws(() => crmSettings({ modules: ['dictionary'] }), /static field names/);
+assert.throws(() => crmSettings({}), /Choose/);
+assert.throws(() => crmSettings({ modules: ['absent'] }), /Missing CRM setting/);
+assert.throws(() => crmSettings({ vars: ['absent'] }), /Missing CRM setting/);
+const types = crmSettings({ vars: ['widget'], modules: ['crmWidget'] });
+assert.equal(types.split('\n').filter(line => line.startsWith('interface')).join('\n'), 'interface CiviKitchenCRMSettings { "crmWidget": { "options": Array<{ "enabled": boolean }> } }\ninterface CiviKitchenCRMVars { "widget": { "contact_id": number; "title": string } }');
+writeFileSync('settings.d.ts', types);
+JS
+  "$root/toolbelt/oxfmt/node_modules/.bin/oxfmt" --check -c "$root/toolbelt/oxfmt/oxfmtrc.json" settings.mjs settings.d.ts
+  cat > widget.js <<'JS'
+(function (CRM) {
+  CRM.alert(CRM.vars.other.ignored, CRM.unrelated.setting);
+  CRM.alert(CRM.vars.widget.title, CRM.crmWidget.options[0].enabled);
+  CRM.alert(CRM.vars.widget.contactID); // expect: contactID
+  CRM.alert(CRM.crmWidget.options[0].enable); // expect: enable
+})(CRM);
+JS
+  git init -q .
+  git add -A
+)
+status=0
+(cd "$work/settings" && php "$root/toolbelt/bin/ckeslint" --format=unix) > "$work/settings.out" 2>&1 || status=$?
+[ "$status" = 1 ] || fail "expected settings diagnostics, got $status: $(cat "$work/settings.out")"
+compare "$(expected "$work/settings")" "$(reported "$work/settings.out" '^[^ ]+:[0-9]+:[0-9]+: ')" settings
+
 # --- managed template scripts ----------------------------------------------
 # ckinit's scripts belong to civikitchen and are tested here; an extension's
 # lint and type check leave them out, also under the repo's own .oxlintrc.json,

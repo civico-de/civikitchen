@@ -29,6 +29,10 @@ final class JavaScriptLintCommand implements Command
 
     public function run(array $arguments): int
     {
+        if ($arguments === ['--settings-helper']) {
+            return readfile($this->checkoutRoot . '/toolbelt/oxlint/typecheck/settings.mjs') === false
+                ? $this->error('cannot read the Playwright settings helper') : 0;
+        }
         $fix = false;
         $core = false;
         $format = '';
@@ -304,6 +308,7 @@ ckeslint - JS/TS lint gate for CiviCRM extensions (CiviKitchen baseline, oxlint)
   ckeslint --fix        apply available fixes
   ckeslint path ...     lint given files/directories
   ckeslint --format=X   select oxlint reporter
+  ckeslint --settings-helper  print the Playwright helper for typing CRM settings
   ckeslint --core [dir] type-check and lint CiviCRM core's own JavaScript
                         (dir defaults to $CIVICRM_CORE_DIR, then /var/www/html/core)
 TXT;

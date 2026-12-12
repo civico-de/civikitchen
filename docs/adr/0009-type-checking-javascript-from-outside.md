@@ -46,5 +46,6 @@ A separate pass leaves the normal lint run exactly as it was.
 On the extensions we tried, most findings were JSDoc that the code had
 outgrown.
 
-Typed `CRM.vars` and Angular settings are not covered. Comparing the declared
-shape with what PHP injects would need a booted site.
+Extensions can [capture settings on a test page](../extension-standards.md#checking-the-settings-php-supplies)
+to type selected `CRM.vars` namespaces and Angular modules. Only the browser
+test needs a booted site. The lint job uses the tracked declarations.

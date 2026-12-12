@@ -1,6 +1,12 @@
-// Globals CiviCRM's pages provide by script tag. Typed `any`: the check is
-// about core's own code, not about these libraries.
-declare var CRM: any;
+// Extensions can augment these settings with declarations from a test page.
+interface CiviKitchenCRMSettings {}
+interface CiviKitchenCRMVars {}
+declare var CRM: keyof (CiviKitchenCRMSettings & CiviKitchenCRMVars) extends never
+  ? any
+  : CiviKitchenCRMSettings & {
+      vars: CiviKitchenCRMVars & { [name: string]: any };
+      [name: string]: any;
+    };
 declare var cj: any;
 declare var jQuery: any;
 declare var $: any;
