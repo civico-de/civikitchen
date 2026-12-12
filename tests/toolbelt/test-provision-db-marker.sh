@@ -30,7 +30,13 @@ ck_extra_extensions() { echo extra >> "$work/steps"; }
 ck_enable_extensions() { echo enable >> "$work/steps"; }
 ck_run_init_hooks() { echo run >> "$work/hooks"; echo hooks >> "$work/steps"; }
 
+curl() { [[ "$*" == "-fsS -o /dev/null http://localhost/" && "$server" == up ]]; }
+server=up
+if ck_standalone_ready; then fail "server was ready without a provisioning marker"; fi
 ck_post_install_provision >/dev/null
+ck_standalone_ready || fail "healthy server with configured marker was rejected"
+server=down
+if ck_standalone_ready; then fail "marker alone reported a healthy server"; fi
 [[ -f "$CK_PROVISIONED_MARKER" && -f "$DB_SETTING" ]] || fail "first boot did not mark file and database"
 # Profile content (seed, scripts) can use the mounted extension; init.d layers on top.
 [[ "$(tr '\n' ' ' < "$work/steps")" == "phone locales profile-deps extra enable profile-content hooks " ]] \

@@ -192,8 +192,7 @@ RUN chmod +x /usr/local/bin/civikitchen-entrypoint
 # The marker is written after provisioning but before Apache listens, so Apache
 # is asked too. Without CIVICRM_AUTO_INSTALL the container stays unhealthy.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=600s --retries=18 \
-    CMD test -f /var/www/html/private/.civikitchen-provisioned \
-        && curl -fsS -o /dev/null http://localhost/ || exit 1
+    CMD ["bash", "-c", ". /usr/local/share/civikitchen/provision.sh && ck_standalone_ready"]
 
 # A *.sh init hook runs as this user and installs extra tools into its ~/.local/bin.
 ENV PATH="${PATH}:/var/www/.local/bin"

@@ -682,6 +682,11 @@ ck_no_phone_home() {
     echo "[civikitchen] civicrm.org calls off (version_check job inactive; ext_repo_url, communityMessagesUrl, gettingStartedUrl, blogUrl false)."
 }
 
+# The standalone web server starts after the provisioner writes its marker.
+ck_standalone_ready() {
+    [[ -f "$CK_PROVISIONED_MARKER" ]] && curl -fsS -o /dev/null http://localhost/
+}
+
 # Post-install provisioning, once; the marker is written only on success. Profile
 # dependencies precede the mounted extensions, profile content follows them.
 ck_post_install_provision() {
