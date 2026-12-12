@@ -104,7 +104,10 @@ final class ProfileProvisioner
         $local = [];
         foreach (self::lines($result['output']) as $line) {
             [$key, $path] = array_pad(explode("\t", $line, 2), 2, '');
-            $local[$key] ??= $path;
+            // A cached extension path can outlive the app container that held its files.
+            if ($path === '' || is_dir($path)) {
+                $local[$key] ??= $path;
+            }
         }
         return $local;
     }

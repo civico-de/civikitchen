@@ -67,6 +67,17 @@ final class ProfileProvisionerTest extends TestCase
         self::assertSame("{$this->ext}/" . self::DEMO, $this->site->moves[0][1]);
     }
 
+    public function testMissingCheckoutAtACachedPathIsClonedIntoTheExtensionDirectory(): void
+    {
+        [$repo, $commit] = $this->repository();
+        $this->site->site[self::DEMO] = 'installed';
+        $this->site->paths[self::DEMO] = "{$this->temporary}/missing";
+
+        self::assertNull($this->attempt($this->profile([self::repo($repo, $commit)])));
+
+        self::assertSame($commit, $this->head("{$this->ext}/" . self::DEMO));
+    }
+
     public function testFailedCheckoutLeavesNoDirectoryBehind(): void
     {
         [$repo] = $this->repository();
@@ -382,9 +393,23 @@ final class ProfileProvisionerTest extends TestCase
         self::assertSame(['ext:list', 'refresh', 'enable org.example.dep', 'enable org.example.dep', 'download org.example.registry', 'refresh'], $this->site->log);
     }
 
+    public function testRegistryDependencyWithAStaleCachedPathIsRestored(): void
+    {
+        $key = 'org.example.registry';
+        $this->feed($key, []);
+        $this->site->site[$key] = 'installed';
+
+        self::assertNull($this->attempt($this->profile([['name' => $key, 'registry' => true, 'enable' => true]])));
+
+        self::assertFileExists("{$this->ext}/{$key}/info.xml");
+        self::assertContains("enable {$key}", $this->site->log);
+    }
+
     public function testRegistryDependencyTheSiteHasIsNotFetched(): void
     {
         $this->site->site['org.example.known'] = 'installed';
+        $this->site->paths['org.example.known'] = "{$this->temporary}/known";
+        mkdir("{$this->temporary}/known");
         mkdir("{$this->ext}/org.example.unscanned");
 
         self::assertNull($this->attempt($this->profile([['name' => 'org.example.known', 'registry' => true], ['name' => 'org.example.unscanned', 'registry' => true]])));
