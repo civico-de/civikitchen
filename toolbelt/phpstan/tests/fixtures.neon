@@ -7,3 +7,7 @@ services:
 			- @PHPStan\Reflection\BetterReflection\SourceLocator\OptimizedDirectorySourceLocatorRepository
 			- @PHPStan\Testing\TestCaseSourceLocatorFactory
 		autowired: false
+	-
+		class: CiviKitchen\PHPStan\CryptoTokenReturnType
+		tags:
+			- phpstan.broker.dynamicStaticMethodReturnTypeExtension

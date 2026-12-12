@@ -1,0 +1,8 @@
+<extension key="org.example.widget" type="module">
+  <file>widget</file>
+  <mixins><mixin>entity-types-php@2.0.0</mixin></mixins>
+  <classloader>
+    <psr0 prefix="CRM_" path="."/>
+    <psr4 prefix="Civi\" path="Civi"/>
+  </classloader>
+</extension>

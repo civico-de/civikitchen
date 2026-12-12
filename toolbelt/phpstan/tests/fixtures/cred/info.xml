@@ -1,0 +1,8 @@
+<extension key="org.example.widget" type="module">
+  <file>widget</file>
+  <classloader>
+    <psr0 prefix="CRM_" path="."/>
+    <psr4 prefix="Civi\" path="Civi"/>
+  </classloader>
+  <mixins><mixin>scan-classes@1.0.0</mixin></mixins>
+</extension>

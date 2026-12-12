@@ -96,3 +96,29 @@ services:
 		class: CiviKitchen\PHPStan\GetMutationRule
 		tags:
 			- phpstan.rules.rule
+	-
+		class: CiviKitchen\PHPStan\CredEncryptionCollector
+		tags:
+			- phpstan.collector
+	-
+		class: CiviKitchen\PHPStan\CredRotationCollector
+		tags:
+			- phpstan.collector
+	-
+		class: CiviKitchen\PHPStan\CredRotationRule
+		arguments:
+			- %currentWorkingDirectory%
+		tags:
+			- phpstan.rules.rule
+	-
+		class: CiviKitchen\PHPStan\CredDispatcherCollector
+		tags:
+			- phpstan.collector
+	-
+		class: CiviKitchen\PHPStan\CryptoTokenReturnType
+		tags:
+			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
+	-
+		class: CiviKitchen\PHPStan\CredEntityCollector
+		tags:
+			- phpstan.collector

@@ -230,6 +230,26 @@ needs it. Non-literal SQL (interpolated or placeholder table names, statements
 built in a variable) is skipped. Other extensions' civicrm_-prefixed tables
 are therefore the one thing to declare rather than baseline.
 
+### Credential rotation
+
+Run PHPStan on the extension directory to check credential rotation.
+`ck.crypto.missingRotation` flags each `CryptoToken` encryption with
+`CRED` or `['CRED']` when it cannot identify a registration for
+`hook_civicrm_cryptoRotateKey`. It follows `Civi::service('crypto.token')`
+through local variables and skips tests and unresolved tags.
+
+Recognised registrations include the procedural hook in the main PHP file
+named by `<file>` in info.xml, `Civi::dispatcher()->addListener()`, and
+listener methods on scanned classes and services registered with
+`register(…)->addTag('event_subscriber')`. For an attribute listener,
+declare the `scan-classes` mixin and put the class under `Civi/` or `CRM/`.
+
+If the extension keeps the token, test that the handler actually rekeys it
+before retiring the old key. The check cannot determine where the token
+ends up or which code runs at boot. For a transient token or a value core
+rotates itself, such as `mailing_backend.smtpPassword`, document the reason
+on the call with `@phpstan-ignore ck.crypto.missingRotation`.
+
 ### Routes that change data on GET
 
 A route a browser can GET must not change data: prefetchers, link scanners and
@@ -1173,6 +1193,39 @@ resolve against your own node_modules, so such a repo also turns npm_ci on.
 An eslint.config.* alone is not usable, because ESLint is not in the image.
 ckeslint fails with a pointer; translate it to .oxlintrc.json or drop it and
 take the baseline.
+
+#### Checking the settings PHP supplies
+
+With `type_check: true` and the CiviKitchen tsconfig, a Playwright test can
+give the checker the field names and types a page receives. Save the helper
+in your extension with `ckx ck eslint --settings-helper > settings.mjs`.
+In the test, after opening a page with synthetic fixtures and waiting for
+the widget to load, capture the namespaces you own.
+
+```js
+import { crmSettings } from './settings.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+// Inside the test, with the page ready
+const types = await page.evaluate(crmSettings, {
+  vars: ['widget'],         // CRM.vars.widget from addVars
+  modules: ['crmWidget'],   // CRM.crmWidget from settingsFactory
+});
+if (process.env.UPDATE_SETTINGS === '1') writeFileSync('settings.d.ts', types);
+expect(types).toBe(readFileSync('settings.d.ts', 'utf8'));
+```
+
+Run the test once with `UPDATE_SETTINGS=1` from the extension root. Review
+and commit both files. The browser test catches drift on later runs. The
+lint job reads the tracked declaration without a browser. For example, if
+PHP supplies `contact_id`, ckeslint flags `CRM.vars.widget.contactID`.
+Unselected namespaces stay untyped. A repo with its own tsconfig must
+include the generated declarations and type its CRM global accordingly.
+
+Use only stable JSON settings with static keys on synthetic sites. The helper
+returns field names and types, so a dictionary keyed by user data is unsafe.
+Missing namespaces fail the capture. The shape reflects one page and role.
+Capture a populated example for arrays, as empty arrays give no element type.
 
 ### Test scripts
 

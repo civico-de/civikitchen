@@ -165,6 +165,21 @@ final class ExtensionBoundary
         return $info === false ? null : $info;
     }
 
+    /** @return array{prefix: string, scanClasses: bool, entities: bool}|null */
+    public static function hookRegistration(string $dir): ?array
+    {
+        $info = self::infoXml($dir);
+        if ($info === null || trim((string) $info->file) === '') {
+            return null;
+        }
+
+        return [
+            'prefix' => trim((string) $info->file),
+            'entities' => (bool) $info->xpath('//mixins/mixin[starts-with(normalize-space(.), "entity-types-php@")]'),
+            'scanClasses' => (bool) $info->xpath('//mixins/mixin[starts-with(normalize-space(.), "scan-classes@")]'),
+        ];
+    }
+
     private static function infoXmlKey(string $dir): ?string
     {
         $info = self::infoXml($dir);
