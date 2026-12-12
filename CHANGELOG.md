@@ -14,6 +14,25 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-12
+
+### Added
+
+- `ck eslint --settings-helper` generates a Playwright helper for typing selected CRM.vars and Angular settings.
+- PHPStan flags detectable CRED encryption sites in extensions without a matching key rotation handler.
+
+### Changed
+
+- The hook, permission, namespace, APIv4 and schema catalogs use CiviCRM 6.21.2. Standalone 6.20 stays in the build matrix.
+
+### Fixed
+
+- Standalone and buildkit install pcov from its verified archive even when the PECL release metadata is incomplete.
+
+### Security
+
+- The CLI and Playwright images use Docker CLI 29.10.2 with Compose 5.8.1.
+
 ## [1.79.0] - 2026-12-08
 
 ### Changed
@@ -3391,7 +3410,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.79.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.80.0...HEAD
+[1.80.0]: https://github.com/civico-de/civikitchen/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/civico-de/civikitchen/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/civico-de/civikitchen/compare/v1.77.3...v1.78.0
 [1.77.3]: https://github.com/civico-de/civikitchen/compare/v1.77.2...v1.77.3
