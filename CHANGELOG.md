@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.81.0] - 2026-12-14
+
 ### Changed
 
 - The published handbook site shows `civicrm:` and `handbook:` links as their text: they link CiviCRM screens and other manuals inside a running CiviCRM, which the site does not have.
@@ -3418,7 +3420,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.80.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.81.0...HEAD
+[1.81.0]: https://github.com/civico-de/civikitchen/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/civico-de/civikitchen/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/civico-de/civikitchen/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/civico-de/civikitchen/compare/v1.77.3...v1.78.0
