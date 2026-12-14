@@ -14,6 +14,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- `ckup` in a linked git worktree mounts the main repository's git directory at its host path, so `cklint`, `ckfmt`, `ckanalyze` and `ckconform`'s tag checks see a git checkout instead of failing with "not a git checkout".
+
 ## [1.80.0] - 2026-12-12
 
 ### Added

@@ -14,6 +14,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 cat > "$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s|%s\n' "$PWD" "$*" >> "$DOCKER_LOG"
+if [[ "$*" == *"-f - "* ]]; then cat >> "$DOCKER_LOG"; fi
 printf '%s|%s\n' "${CIVIKITCHEN_IMAGE:-}" "$*" >> "$IMAGE_LOG"
 if [[ "$*" == "compose ps --format"* ]]; then printf '%s\n' ${FAKE_URLS:-}; fi
 if [[ "${DOCKER_FAIL_RUN:-}" == 1 && "$2" == run ]]; then exit 1; fi
@@ -90,6 +91,33 @@ printf 'version: 1\npolicy:\n  civicrm: latest\n' > "$work/repo/civikitchen.yaml
 if (cd "$work/repo" && "$root/scaffold/ckup" >/dev/null 2>&1); then fail "an invalid policy.civicrm must fail ckup"; fi
 [[ ! -s "$DOCKER_LOG" ]] || fail "compose must not run with an invalid policy.civicrm"
 /bin/rm "$work/repo/civikitchen.yaml"
+
+# In a linked worktree the main repository's git directory is mounted at its own
+# path, so git in the container sees the checkout; a plain checkout gets nothing extra.
+git -C "$work" init -q main
+git -C "$work/main" -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false commit -q --allow-empty -m init
+git -C "$work/main" worktree add -q "$work/wt" 2>/dev/null
+mkdir -p "$work/wt/.docker" "$work/main/.docker"
+: > "$work/wt/.docker/docker-compose.yml"
+: > "$work/main/.docker/docker-compose.yml"
+common="$(cd "$work/main/.git" && pwd -P)"
+: > "$DOCKER_LOG"
+(cd "$work/wt" && CK_PROXY=0 "$root/scaffold/ckup" >/dev/null)
+grep -q '|compose -f docker-compose.yml -f - up -d$' "$DOCKER_LOG" || fail "a worktree's stack got no git mount: $(cat "$DOCKER_LOG")"
+grep -qF "      - \"$common:$common\"" "$DOCKER_LOG" || fail "the worktree's git directory is not mounted at its path: $(cat "$DOCKER_LOG")"
+: > "$DOCKER_LOG"
+(cd "$work/main" && CK_PROXY=0 "$root/scaffold/ckup" >/dev/null)
+grep -q '|compose up -d$' "$DOCKER_LOG" || fail "a plain checkout must start without extra files: $(cat "$DOCKER_LOG")"
+# The worktree's own compose override, or COMPOSE_FILE, still applies beside the git mount.
+: > "$work/wt/.docker/docker-compose.override.yml"
+: > "$DOCKER_LOG"
+(cd "$work/wt" && CK_PROXY=0 "$root/scaffold/ckup" >/dev/null)
+grep -q '|compose -f docker-compose.yml -f docker-compose.override.yml -f - up -d$' "$DOCKER_LOG" || fail "the override was dropped in a worktree: $(cat "$DOCKER_LOG")"
+printf 'COMPOSE_FILE=docker-compose.yml:extra.yml\n' > "$work/wt/.docker/.env"
+: > "$DOCKER_LOG"
+(cd "$work/wt" && CK_PROXY=0 "$root/scaffold/ckup" >/dev/null)
+grep -q '|compose -f docker-compose.yml -f extra.yml -f - up -d$' "$DOCKER_LOG" || fail "COMPOSE_FILE from .env was dropped in a worktree: $(cat "$DOCKER_LOG")"
+/bin/rm "$work/wt/.docker/.env" "$work/wt/.docker/docker-compose.override.yml"
 
 # Outside a repo: a clear error, no compose call.
 : > "$DOCKER_LOG"

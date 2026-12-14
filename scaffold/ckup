@@ -63,7 +63,28 @@ if [[ "${CK_PROXY:-1}" != "0" ]]; then
   docker compose -p civikitchen-proxy -f "$checkout/scaffold/proxy/docker-compose.yml" up -d --wait \
     || die "the proxy did not start; it needs Docker host networking and port 80 (docker logs civikitchen-proxy-proxy-1)"
 fi
-docker compose up -d "$@"
+# A linked worktree's .git names the main repository's git directory by its host
+# path; mounted at that same path, git in the container sees the checkout.
+git_dir="$(git -C "$dir" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+common_dir="$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+# The extra file turns off compose's own file lookup, so the files it would read come first:
+# COMPOSE_FILE (environment, then .docker/.env), else the compose file and its override.
+# A later plain `docker compose up` recreates the app without the mount; start with ckup.
+if [[ -n "$common_dir" && "$git_dir" != "$common_dir" ]]; then
+  compose_file="${COMPOSE_FILE:-$( [[ -f .env ]] && sed -n 's/^COMPOSE_FILE=//p' .env | tail -1 || true)}"
+  if [[ -n "$compose_file" ]]; then
+    IFS="${COMPOSE_PATH_SEPARATOR:-:}" read -r -a compose_files <<<"$compose_file"
+  else
+    compose_files=(docker-compose.yml)
+    [[ ! -f docker-compose.override.yml ]] || compose_files+=(docker-compose.override.yml)
+  fi
+  file_args=()
+  for f in "${compose_files[@]}"; do file_args+=(-f "$f"); done
+  printf 'services:\n  app:\n    volumes:\n      - "%s:%s"\n' "$common_dir" "$common_dir" \
+    | docker compose "${file_args[@]}" -f - up -d "$@"
+else
+  docker compose up -d "$@"
+fi
 # Every address a service asks the proxy for.
 urls="$(docker compose ps --format '{{.Label "civikitchen.url"}}' | sort -u | grep . || true)"
 if [[ -n "$urls" ]]; then
