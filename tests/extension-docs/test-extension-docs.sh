@@ -108,6 +108,17 @@ grep -q '<a href="https://media.example.mp4"' "$page" || fail "a host ending in 
 grep -q '<a href="https://media.example.org/unnamed.mp4"' "$page" || fail "a poster without text is no link"
 [ "$(grep -c '<video' "$page")" = 2 ] || fail "a link that is no named video became a player"
 
+# civicrm: and handbook: links need a running CiviCRM; on the site they are their text.
+mkdir -p "$work/app/docs/handbook"
+cp "$fixture/info.xml" "$work/app/"
+printf '# Greeter\n\nOpen [Scheduled jobs](civicrm:civicrm/admin/job?reset=1) and [setup](handbook:other/setup#x), or [usage](usage.md).\n' > "$work/app/docs/handbook/index.md"
+printf '# Usage\n\nUse it.\n' > "$work/app/docs/handbook/usage.md"
+build "$work/app" "$work/a" en >/dev/null 2>&1 || fail "the app link fixture does not build"
+grep -q '<span>Scheduled jobs</span>' "$work/a/index.html" || fail "a civicrm: link is not its text"
+grep -q '<span>setup</span>' "$work/a/index.html" || fail "a handbook: link is not its text"
+grep -q 'civicrm:\|handbook:' "$work/a/index.html" && fail "an app link scheme reaches the site"
+grep -q 'href="usage/"' "$work/a/index.html" || fail "a page link stopped being a link"
+
 mkdir -p "$work/lfs/docs/handbook/images"
 cp "$fixture/info.xml" "$work/lfs/"
 printf '# Greeter\n' > "$work/lfs/docs/handbook/index.md"

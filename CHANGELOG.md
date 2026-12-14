@@ -14,6 +14,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Changed
+
+- The published handbook site shows `civicrm:` and `handbook:` links as their text: they link CiviCRM screens and other manuals inside a running CiviCRM, which the site does not have.
+
 ### Fixed
 
 - `ckup` in a linked git worktree mounts the main repository's git directory at its host path, so `cklint`, `ckfmt`, `ckanalyze` and `ckconform`'s tag checks see a git checkout instead of failing with "not a git checkout".

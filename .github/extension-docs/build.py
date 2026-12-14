@@ -11,7 +11,8 @@ CiviCRM. Title, order and section come from each page's frontmatter, and a
 variant inherits the keys it leaves out from page.md, as there. Sections follow
 the extension: a subdirectory's section is its index.md's section or title,
 else its name; that page comes first and places the section. Heading ids
-follow the extension's renderer, so a page.md#anchor link works in both.
+follow the extension's renderer, so a page.md#anchor link works in both; civicrm: and
+handbook: links, which need a running CiviCRM, stay text.
 Runs under the Python that has zensical installed.
 """
 
@@ -241,7 +242,7 @@ def main():
                     ],
                 },
                 "markdown_extensions": {"tables": {}, "toc": {"permalink": True, "slugify": Slugify()}, "pymdownx.highlight": {},
-                                        "pymdownx.inlinehilite": {}, "pymdownx.superfences": {}, "video": {}},
+                                        "pymdownx.inlinehilite": {}, "pymdownx.superfences": {}, "video": {}, "applinks": {}},
             }
             if logo:
                 config["theme"].update(logo=logo, favicon=logo)
@@ -255,7 +256,7 @@ def main():
                     for i, other in enumerate(languages)]}
             config_file = Path(tmp) / lang / "mkdocs.yml"
             config_file.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False))
-            # Zensical keeps site_dir inside the config's directory; PYTHONPATH lets it import slug.py and video.py,
+            # Zensical keeps site_dir inside the config's directory; PYTHONPATH lets it import slug.py, video.py and applinks.py,
             # without leaving a __pycache__ in the action checkout.
             env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent), "PYTHONDONTWRITEBYTECODE": "1"}
             subprocess.run([sys.executable, "-m", "zensical", "build", "--strict", "-f", str(config_file)], check=True, env=env)
