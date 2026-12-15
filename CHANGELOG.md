@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.81.1] - 2026-12-15
+
 ### Fixed
 
 - The extension docs site builds a manual without `index.md`: it gets a landing page named after the extension that lists its pages, as the handbook names such a manual, so the header's home link has a target.
@@ -3424,7 +3426,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.81.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.81.1...HEAD
+[1.81.1]: https://github.com/civico-de/civikitchen/compare/v1.81.0...v1.81.1
 [1.81.0]: https://github.com/civico-de/civikitchen/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/civico-de/civikitchen/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/civico-de/civikitchen/compare/v1.78.0...v1.79.0
