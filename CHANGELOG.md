@@ -14,6 +14,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- The extension docs site builds a manual without `index.md`: it gets a landing page named after the extension that lists its pages, as the handbook names such a manual, so the header's home link has a target.
+
 ## [1.81.0] - 2026-12-14
 
 ### Changed

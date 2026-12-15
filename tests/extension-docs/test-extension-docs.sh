@@ -156,6 +156,21 @@ printf '# Setup page\n' > "$n/setup.md"
 build "$work/nested" "$work/nc" en 2>"$work/err" && fail "a page beside its directory's index.md builds"
 grep -q 'setup.md' "$work/err" || fail "the clashing page is not named"
 
+# Without index.md the manual carries the extension's name, as in the handbook: a generated
+# landing page lists the pages in each language, so the header's home link has a target.
+mkdir -p "$work/nolanding/docs/handbook"
+cp "$fixture/info.xml" "$work/nolanding/"
+cp "$fixture"/docs/handbook/setup.md "$fixture"/docs/handbook/setup.de.md "$fixture"/docs/handbook/usage.md "$work/nolanding/docs/handbook/"
+build "$work/nolanding" "$work/nl" en de 2>"$work/err" || { cat "$work/err" >&2; fail "a manual without index.md does not build"; }
+for page in "$work/nl/index.html" "$work/nl/de/index.html"; do
+  [ -f "$page" ] || fail "no landing page without index.md: $page"
+done
+grep -q '<h1[^>]*>Greeter' "$work/nl/index.html" || fail "the landing page is not named after the extension"
+for href in setup/ usage/; do
+  grep -q "href=\"$href\"" "$work/nl/index.html" || fail "the landing page does not link $href"
+done
+grep -q 'Einrichtung' "$work/nl/de/index.html" || fail "the German landing page does not list the German title"
+
 # The handbook:dir= tag names the manual, as the extension reads it.
 mkdir -p "$work/tagged/manual"
 sed 's#</extension>#<tags><tag>handbook:dir=manual</tag></tags></extension>#' "$fixture/info.xml" > "$work/tagged/info.xml"

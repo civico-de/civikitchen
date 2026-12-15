@@ -10,7 +10,8 @@ exists and page.md where not, the fallback the handbook extension applies in
 CiviCRM. Title, order and section come from each page's frontmatter, and a
 variant inherits the keys it leaves out from page.md, as there. Sections follow
 the extension: a subdirectory's section is its index.md's section or title,
-else its name; that page comes first and places the section. Heading ids
+else its name; that page comes first and places the section. A manual without index.md gets a
+landing page named after the extension that lists its pages, as the handbook names it. Heading ids
 follow the extension's renderer, so a page.md#anchor link works in both; civicrm: and
 handbook: links, which need a running CiviCRM, stay text.
 Runs under the Python that has zensical installed.
@@ -150,6 +151,19 @@ def nav(pages, lang, source):
     return out + [item for _, item in placed]
 
 
+def landing(name, entries):
+    """The landing page a manual without index.md gets: its name, then its pages in nav order."""
+    lines = [f"# {name}", ""]
+    for entry in entries:
+        (title, target), = entry.items()
+        if isinstance(target, list):
+            lines.append(f"- {title}")
+            lines += [f"    - [{t}]({f})" for item in target for t, f in item.items()]
+        else:
+            lines.append(f"- [{title}]({target})")
+    return "\n".join(lines) + "\n"
+
+
 def manual_dir(ext, info):
     """docs/handbook, or the one directory the handbook:dir= tag names, as the extension reads it."""
     declared = [t.text[len("handbook:dir="):] for t in info.iter("tag") if (t.text or "").startswith("handbook:dir=")]
@@ -215,6 +229,12 @@ def main():
             shutil.copytree(source, docs, ignore=shutil.ignore_patterns("*.md", ".*"))
             for stem, variants in pages.items():
                 shutil.copyfile(source / variants.get(lang, variants[None]), docs / f"{stem}.md")
+            entries = nav(pages, lang, source)
+            # The handbook names a manual without index.md after the extension; the site's home
+            # link needs a page there.
+            if "index" not in pages:
+                (docs / "index.md").write_text(landing(name, entries), encoding="utf-8")
+                entries = [{name: "index.md"}, *entries]
             (docs / "stylesheets").mkdir(exist_ok=True)
             (docs / "stylesheets" / "civikitchen-contrast.css").write_text(CONTRAST_CSS)
             (docs / "assets").mkdir(exist_ok=True)
@@ -227,7 +247,7 @@ def main():
                 "site_dir": "site",
                 "extra_javascript": ["assets/civikitchen-section-nav.js"],
                 "extra_css": ["stylesheets/civikitchen-contrast.css"],
-                "nav": nav(pages, lang, source),
+                "nav": entries,
                 "theme": {
                     "language": lang.split("_")[0],
                     # A web font swapping in late widens code blocks after the theme decided which scroll,
