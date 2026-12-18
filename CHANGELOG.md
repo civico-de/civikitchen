@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.82.0] - 2026-12-18
+
 ### Changed
 
 - The standalone image restores a dump of its own default install on first
@@ -30,6 +32,10 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Fixed
 
+- Profile dependencies are installed again when the extension cache names a
+  directory that no longer exists, as after recreating the app container.
+- The standalone health check asks for the provisioning marker the image is
+  configured with, not a fixed path.
 - The type-aware linter uses `oxlint-tsgolint` 7.1.2000, built with Go 1.27.5
   for Linux on amd64 and arm64. The image scan no longer needs the two
   exceptions for its previous Go runtime.
@@ -3452,7 +3458,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.81.1...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.82.0...HEAD
+[1.82.0]: https://github.com/civico-de/civikitchen/compare/v1.81.1...v1.82.0
 [1.81.1]: https://github.com/civico-de/civikitchen/compare/v1.81.0...v1.81.1
 [1.81.0]: https://github.com/civico-de/civikitchen/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/civico-de/civikitchen/compare/v1.79.0...v1.80.0
