@@ -41,6 +41,7 @@ flavors.
 | `CIVIKITCHEN_DEMO_PASS` | `admin` | standalone | Password for the demo user. |
 | `CIVIKITCHEN_DEMO_EMAIL` | `admin@example.org` | standalone | Email address on the demo user's contact record. |
 | `CIVIKITCHEN_COMPONENTS` | all standard | standalone | Components enabled at install. |
+| `CIVIKITCHEN_BASE_DUMP` | `1` | standalone | Restore the install baked into the image instead of running `cv core:install`; `0` always installs. |
 | `CIVICRM_SITE_TYPE` | tag default | buildkit | The civibuild site type. |
 | `CIVIKITCHEN_EXTRA_EXTENSIONS` | _(unset)_ | all | Extension keys to download and enable after install. [Extensions](#extensions) |
 | `CIVIKITCHEN_ENABLE_EXTENSIONS` | _(unset)_ | all | Enable order of extensions. |
@@ -94,6 +95,15 @@ flavors.
   set: CiviEvent, CiviContribute, CiviMember, CiviMail, CiviPledge, CiviCase,
   CiviReport and CiviCampaign. Narrow the list, or pass an empty string to get
   cv's core-only default.
+- The standalone image carries a dump of its own default install. On a first
+  start against an empty MariaDB database it restores that dump and lets
+  `cv core:install` write only the settings file, which saves the schema
+  install. Everything after it (test database, demo user, profile, extensions)
+  runs as usual. It installs instead, and logs why, when the components are not
+  the default, `CIVIKITCHEN_DEFAULT_LOCALE` is set, anything is mounted at,
+  inside or above `/var/www/html/core`, the server is not MariaDB, or the
+  database is not empty. `CIVIKITCHEN_BASE_DUMP=0` always installs. See
+  [ADR 0023](adr/0023-ci-stacks-restore-a-baked-base-install.md).
 - `CIVICRM_SITE_TYPE` defaults per tag: `drupal10-demo` on `:drupal10`,
   `drupal11-demo` on `:drupal11`, `wp-demo` on `:wordpress`, `joomla-demo` on
   `:joomla`, `backdrop-demo` on `:backdrop`. Any

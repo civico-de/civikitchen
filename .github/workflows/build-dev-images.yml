@@ -200,6 +200,11 @@ jobs:
           IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ matrix.version }}-${{ github.sha }}
         run: bash tests/images/boot-test-standalone.sh "$IMG"
 
+      - name: Base install test (the baked install matches a real one, and its fallbacks)
+        env:
+          IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ matrix.version }}-${{ github.sha }}
+        run: bash tests/images/base-install-test.sh "$IMG"
+
   e2e-test-standalone:
     # The example compose stack in Chromium: install, Apache and SITE_URL bugs.
     needs: [resolve-civicrm, smoke-test-standalone]
@@ -297,6 +302,12 @@ jobs:
           IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ needs.resolve-civicrm.outputs.stable }}-${{ github.sha }}
         run: bash tests/images/boot-test-standalone.sh "$IMG"
 
+      - name: Base install test
+        env:
+          CK_DATABASE_IMAGE: ${{ matrix.database }}
+          IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ needs.resolve-civicrm.outputs.stable }}-${{ github.sha }}
+        run: bash tests/images/base-install-test.sh "$IMG"
+
   database-compat-extended:
     # The same boot against MySQL, which policy.database does not offer. Off
     # the promotion path; a failure still turns the run red and blocks a release.
@@ -327,6 +338,12 @@ jobs:
           CK_DATABASE_IMAGE: ${{ matrix.database }}
           IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ needs.resolve-civicrm.outputs.stable }}-${{ github.sha }}
         run: bash tests/images/boot-test-standalone.sh "$IMG"
+
+      - name: Base install test (installs on MySQL)
+        env:
+          CK_DATABASE_IMAGE: ${{ matrix.database }}
+          IMG: ${{ env.IMAGE_PREFIX }}:standalone-${{ needs.resolve-civicrm.outputs.stable }}-${{ github.sha }}
+        run: bash tests/images/base-install-test.sh "$IMG"
 
   scenario-test-standalone:
     needs: [resolve-civicrm, smoke-test-standalone]

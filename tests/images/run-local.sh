@@ -14,7 +14,8 @@
 #                  boot-test.sh (buildkit flavors: first-boot reinstall
 #                  against an external MariaDB sidecar) or
 #                  boot-test-standalone.sh (standalone: auto-install, a
-#                  mounted extension, CIVIKITCHEN_LOCALES)
+#                  mounted extension, CIVIKITCHEN_LOCALES) and
+#                  base-install-test.sh (the baked install vs. a real one)
 #   demo flavors   boot-test-demo.sh (embedded DB boots clean, demo data,
 #                  CIVIKITCHEN_SITE_URL rewrite on a non-80 port; plus one
 #                  profile leg when CK_PROFILE is set)
@@ -30,7 +31,7 @@ PREFIX="ghcr.io/civico-de/civikitchen"
 while getopts "p:h" opt; do
     case "${opt}" in
         p) PREFIX="${OPTARG}" ;;
-        h) sed -n '2,21p' "$0"; exit 0 ;;
+        h) sed -n '2,22p' "$0"; exit 0 ;;
         *) exit 2 ;;
     esac
 done
@@ -84,6 +85,7 @@ for flavor in "${FLAVORS[@]}"; do
                     bash boot-test.sh "${image}" "${site_type}"
             else
                 run "boot-test-standalone ${image}" bash boot-test-standalone.sh "${image}"
+                run "base-install-test ${image}" bash base-install-test.sh "${image}"
             fi
             ;;
     esac

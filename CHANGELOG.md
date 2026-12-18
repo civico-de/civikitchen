@@ -16,6 +16,11 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Changed
 
+- The standalone image restores a dump of its own default install on first
+  start instead of running the schema install, when the database is an empty
+  MariaDB one and the components, locale and core are the image's defaults.
+  Otherwise it installs as before and logs why. `CIVIKITCHEN_BASE_DUMP=0`
+  always installs. CI and release stacks need no change.
 - **Breaking** for the template check. The managed `.docker/init.d/README.md`
   now warns about volume deletion and shows the complete restart command.
   Before tagging, run `scaffold/ckinit.php --update <extension-directory>`

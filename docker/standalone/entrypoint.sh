@@ -18,6 +18,7 @@ ck_as_web() {
     if [[ "$(id -u)" == 0 ]]; then runuser -u www-data -- "$@"; else "$@"; fi
 }
 . /usr/local/share/civikitchen/provision.sh
+. /usr/local/share/civikitchen/core-install.sh
 # Legacy CIVICRM_-spelled kitchen vars keep working with a deprecation warning.
 _ck_legacy CIVIKITCHEN_COMPONENTS        CIVICRM_COMPONENTS
 _ck_legacy CIVIKITCHEN_DEMO_USER         CIVICRM_DEMO_USER
@@ -83,6 +84,13 @@ export CIVICRM_DB_PASSWORD="${CIVICRM_DB_PASSWORD:-civicrm}"
 CIVICRM_AUTO_INSTALL="${CIVICRM_AUTO_INSTALL:-0}"
 SETTINGS_FILE="/var/www/html/private/civicrm.settings.php"
 
+# A restore stopped after the settings were written: drop them, the install
+# below discards the restore and begins again.
+if [[ "${CIVICRM_AUTO_INSTALL}" == "1" && -f "${CK_BASE_INSTALL_PENDING_FILE}" ]]; then
+    echo "[civikitchen] The last start stopped while restoring the baked base install; starting it over"
+    rm -f "${SETTINGS_FILE}"
+fi
+
 if [[ "${CIVICRM_AUTO_INSTALL}" == "1" && ! -f "${SETTINGS_FILE}" ]]; then
     echo "[civikitchen] CIVICRM_AUTO_INSTALL=1, settings not present"
     echo "[civikitchen] Waiting for database at ${CIVICRM_DB_HOST}:${CIVICRM_DB_PORT}..."
@@ -97,29 +105,32 @@ if [[ "${CIVICRM_AUTO_INSTALL}" == "1" && ! -f "${SETTINGS_FILE}" ]]; then
         sleep 2
     done
 
-    DB_URL="mysql://${CIVICRM_DB_USER}:${CIVICRM_DB_PASSWORD}@${CIVICRM_DB_HOST}:${CIVICRM_DB_PORT}/${CIVICRM_DB_NAME}"
     # Must match the host:port the browser opens: Civi bakes it into every asset URL.
     CIVIKITCHEN_SITE_URL="${CIVIKITCHEN_SITE_URL:-http://localhost}"
-
-    # All standard components by default; an empty value keeps cv's core-only default.
-    CIVIKITCHEN_COMPONENTS="${CIVIKITCHEN_COMPONENTS-CiviEvent,CiviContribute,CiviMember,CiviMail,CiviPledge,CiviCase,CiviReport,CiviCampaign}"
-    INSTALL_OPTS=()
-    if [[ -n "${CIVIKITCHEN_COMPONENTS}" ]]; then
-        INSTALL_OPTS+=(--comp="${CIVIKITCHEN_COMPONENTS}")
-    fi
-    # A default locale installs the site in that language: seed labels are
-    # translated, machine names stay English. [civicrm.l10n] is private/l10n.
-    if [[ -n "${CIVIKITCHEN_DEFAULT_LOCALE:-}" ]]; then
-        ck_locales_before_install /var/www/html/core /var/www/html/private/l10n
-        INSTALL_OPTS+=(--lang="${CIVIKITCHEN_DEFAULT_LOCALE}")
-    fi
-
-    echo "[civikitchen] Running cv core:install (cmsBaseUrl=${CIVIKITCHEN_SITE_URL}${CIVIKITCHEN_COMPONENTS:+, components=${CIVIKITCHEN_COMPONENTS}}${CIVIKITCHEN_DEFAULT_LOCALE:+, lang=${CIVIKITCHEN_DEFAULT_LOCALE}})..."
-    # -K keeps existing tables when the settings file is gone but the DB volume
-    # is not. A failed install leaves a settings file behind; remove it to retry.
     ck_trust_function_creators || true
-    if ! ck_as_web cv core:install -n -K --url="${CIVIKITCHEN_SITE_URL}" --db="${DB_URL}" "${INSTALL_OPTS[@]}"; then
+
+    # The install this image baked at build time, restored instead of installed
+    # when nothing about this site would make it differ; 0 always installs.
+    ck_discard_unfinished_restore || exit 1
+    base_restored=0
+    if [[ "${CIVIKITCHEN_BASE_DUMP:-1}" == "1" ]]; then
+        base_reason="$(ck_base_install_unusable)"
+        if [[ -z "${base_reason}" ]]; then
+            ck_restore_base_install || exit 1
+            base_restored=1
+        else
+            echo "[civikitchen] Installing instead of restoring the baked base install: ${base_reason}"
+        fi
+    fi
+
+    # A failed install leaves a settings file behind; remove it to retry.
+    if ! ck_core_install; then
         echo "[civikitchen] ERROR: cv core:install failed — removing the partial settings file so the next start retries" >&2
+        rm -f "${SETTINGS_FILE}"
+        exit 1
+    fi
+    if [[ "${base_restored}" == 1 ]] && ! ck_finish_base_install; then
+        echo "[civikitchen] ERROR: could not finish the restored base install — removing the settings file so the next start retries" >&2
         rm -f "${SETTINGS_FILE}"
         exit 1
     fi

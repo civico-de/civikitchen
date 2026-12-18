@@ -68,7 +68,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends patch \
        > /tmp/core-patches.log \
     && cat /tmp/core-patches.log
 
-FROM php:${PHP_VERSION}-apache-bookworm
+FROM php:${PHP_VERSION}-apache-bookworm AS app
 
 # The archive indexes key the apt layer's cache: a Debian security or point
 # release rebuilds it on the next build, not only on the uncached nightly one.
@@ -185,6 +185,7 @@ COPY docker/runtime/patch-test-db-boot.php /usr/local/share/civikitchen/patch-te
 COPY docker/profiles /opt/civikitchen/docker/profiles
 COPY packages /opt/civikitchen/packages
 
+COPY docker/standalone/core-install.sh /usr/local/share/civikitchen/core-install.sh
 COPY docker/standalone/entrypoint.sh /usr/local/bin/civikitchen-entrypoint
 RUN chmod +x /usr/local/bin/civikitchen-entrypoint
 
@@ -199,3 +200,16 @@ ENV PATH="${PATH}:/var/www/.local/bin"
 USER www-data
 ENTRYPOINT ["/usr/local/bin/civikitchen-entrypoint"]
 CMD ["apache2-foreground"]
+
+# --- base-install stage: one install with the entrypoint's defaults, dumped --
+# The database server stays in this stage; the image carries only the dump.
+FROM app AS base-install
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends mariadb-server \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/standalone/bake-base-install.sh /tmp/bake-base-install.sh
+RUN bash /tmp/bake-base-install.sh /tmp/base-install
+
+# --- image: the app stage plus the baked install the entrypoint restores ------
+FROM app
+COPY --from=base-install /tmp/base-install/base-install.sql.zst /usr/local/share/civikitchen/

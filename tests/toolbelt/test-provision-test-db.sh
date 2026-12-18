@@ -46,10 +46,15 @@ ck_as_web() { "$@"; }
 grep -q 'ck_provision_test_db "${test_db_name}" || return 1' "$root/docker/runtime/provision.sh" \
   || fail "ck_setup_test_db must abort when ck_provision_test_db fails"
 
-# The install itself creates triggers and functions, so the server-level
-# trust is set as root before `cv core:install`, not only for the test DB.
-grep -B1 -- 'ck_as_web cv core:install' "$root/docker/standalone/entrypoint.sh" | grep -q 'ck_trust_function_creators' \
-  || fail "the standalone entrypoint must call ck_trust_function_creators before cv core:install"
+# The install and the restored base install create triggers and functions, so
+# the server-level trust is set as root before either, not only for the test DB.
+first_line() { grep -n -m1 -- "$1" "$root/docker/standalone/entrypoint.sh" | cut -d: -f1; }
+trust_line=$(first_line '^ *ck_trust_function_creators')
+for step in ck_restore_base_install ck_core_install ck_finish_base_install; do
+  step_line=$(first_line "$step")
+  [ -n "$trust_line" ] && [ -n "$step_line" ] && [ "$trust_line" -lt "$step_line" ] \
+    || fail "the standalone entrypoint must call ck_trust_function_creators before $step"
+done
 : > "$MYSQL_LOG"
 ck_trust_function_creators >/dev/null 2>"$work/err.log" || fail "ck_trust_function_creators failed on the happy path"
 grep -q -- '-u root' "$MYSQL_LOG" || fail "log_bin_trust_function_creators must be set as root"
