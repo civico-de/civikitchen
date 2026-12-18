@@ -25,6 +25,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Fixed
 
+- The type-aware linter uses `oxlint-tsgolint` 7.1.2000, built with Go 1.27.5
+  for Linux on amd64 and arm64. The image scan no longer needs the two
+  exceptions for its previous Go runtime.
 - PHPUnit refuses an unsafe test database without printing its connection
   string or recommending that developers delete their volumes.
 - The Playwright image includes Bun workspace manifests and rebuilds when a
