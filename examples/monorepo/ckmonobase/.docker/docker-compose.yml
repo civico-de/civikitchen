@@ -10,7 +10,8 @@
 #        (opt-in: COMPOSE_PROFILES=pma in .docker/.env, or --profile pma)
 #
 # No host port is published: ckup's proxy routes the names to the services.
-# Re-provision from scratch: docker compose down -v && up -d
+# Resetting deletes this stack's volumes, including its database.
+# Only for disposable stacks, from .docker/: docker compose down -v && docker compose up -d
 #
 # Every gate the shared CI runs, in the container:
 #   /path/to/civikitchen/scaffold/ckx ck ci

@@ -31,6 +31,12 @@ grep -q 'acme/example_ext' "$work/clean/composer.json"
 grep -q '"license": "AGPL-3.0",' "$work/clean/composer.json"
 # The stack name becomes a host name, where an underscore fails CiviCRM's URL rule.
 grep -qx 'name: example-ext' "$work/clean/.docker/docker-compose.yml"
+for guide in "$work/clean/.docker/"{init.d/README.md,docker-compose.yml}; do
+  if grep -Fq 'down -v && up -d' "$guide"; then
+    echo "FAIL: $guide recommends a broken volume reset" >&2
+    exit 1
+  fi
+done
 mkdir -p "$work/closed"
 printf '%s\n' '<extension key="org.acme.closed" type="module"><file>closed</file><license>Proprietary</license></extension>' > "$work/closed/info.xml"
 "$root/scaffold/ckinit.php" "$work/closed" >/dev/null

@@ -14,6 +14,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking** for the template check. The managed `.docker/init.d/README.md`
+  now warns about volume deletion and shows the complete restart command.
+  Before tagging, run `scaffold/ckinit.php --update <extension-directory>`
+  for each consumer, review the diff and verify it with `--check`.
+  Existing dev Compose files are repository-owned. Correct the reset comment
+  there separately if it still ends with `&& up -d`.
+
 ### Fixed
 
 - PHPUnit refuses an unsafe test database without printing its connection
