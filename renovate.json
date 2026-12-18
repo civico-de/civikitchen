@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["dockerfile", "npm"],
+  "includePaths": [
+    "docker/cli/Dockerfile",
+    "toolbelt/playwright/Dockerfile",
+    "toolbelt/oxlint/package.json",
+    "toolbelt/oxlint/package-lock.json"
+  ],
+  "automerge": false,
+  "dependencyDashboard": false,
+  "vulnerabilityAlerts": { "enabled": false },
+  "lockFileMaintenance": { "enabled": false },
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "matchPackageNames": ["*"],
+      "enabled": false
+    },
+    {
+      "description": "Both images must use the same Docker CLI, including Buildx and Compose.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["docker"],
+      "groupName": "Docker CLI images",
+      "enabled": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["oxlint-tsgolint"],
+      "enabled": true
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
