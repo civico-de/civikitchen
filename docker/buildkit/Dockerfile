@@ -98,7 +98,7 @@ COPY docker/buildkit/joomla-finish.sh /usr/local/share/civikitchen/joomla-finish
 COPY docker/buildkit/joomla-enable-plugins.php /usr/local/share/civikitchen/joomla-enable-plugins.php
 COPY docker/buildkit/ext/ckjoomlaidentity /usr/local/share/civikitchen/ext/ckjoomlaidentity
 
-# civibuild site types upstream lacks (drupal11-demo); bake.sh installs them.
+# Our drupal11-demo site type; bake.sh installs it over buildkit's.
 COPY docker/buildkit/site-types /usr/local/share/civikitchen/site-types
 
 # The scenario CLI's schema and loader; its YAML parser is in the root vendor/.

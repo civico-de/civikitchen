@@ -108,8 +108,8 @@ flavors.
   `drupal11-demo` on `:drupal11`, `wp-demo` on `:wordpress`, `joomla-demo` on
   `:joomla`, `backdrop-demo` on `:backdrop`. Any
   [civibuild template](https://docs.civicrm.org/dev/en/latest/tools/civibuild/)
-  works. `drupal11-demo` is not an upstream template; CiviKitchen vendors it
-  in
+  works. `drupal11-demo` replaces the upstream template of that name with the
+  one in
   [`docker/buildkit/site-types/drupal11-demo/`](https://github.com/civico-de/civikitchen/tree/main/docker/buildkit/site-types/drupal11-demo/).
 
 ## Extensions

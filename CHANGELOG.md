@@ -14,6 +14,12 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- The CMS images build again. civicrm-buildkit now ships a `drupal11-demo`
+  site type that fails on Drupal 11.4 and later, and the build had switched to
+  it. The images always use the one in `docker/buildkit/site-types/`.
+
 ## [1.82.0] - 2026-12-18
 
 ### Changed

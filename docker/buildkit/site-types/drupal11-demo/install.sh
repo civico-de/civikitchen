@@ -3,7 +3,8 @@
 ## install.sh -- Create config files and databases; fill the databases
 ##
 ## drupal10-demo plus the Drupal 11.4 changes marked D11 below
-## (https://www.drupal.org/node/3520751); retire when buildkit ships drupal11-demo.
+## (https://www.drupal.org/node/3520751); retire when buildkit's own
+## drupal11-demo installs there and serves the CiviRules and CiviDiscount assets.
 ## Byte-close to upstream. civibuild's harness sources it, aborts on failure and
 ## reads CIVI_*/GENCODE_*; the unquoted $CIVI_CORE mv is upstream-verbatim.
 # shellcheck disable=SC2164,SC2034,SC2086

@@ -146,7 +146,8 @@ Ready to run, with each CMS's extension mount path:
 
 ### Drupal 11
 
-civibuild ships no drupal11-demo site type, so CiviKitchen vendors one in
+civibuild's own drupal11-demo site type does not install on Drupal 11.4 and
+later, so CiviKitchen replaces it with the one in
 [docker/buildkit/site-types/drupal11-demo/](https://github.com/civico-de/civikitchen/tree/main/docker/buildkit/site-types/drupal11-demo/),
 adapted from drupal10-demo for Drupal 11.4. It gets the same demo data, admin
 users and profile support as the other flavors.

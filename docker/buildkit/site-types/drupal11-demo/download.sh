@@ -2,8 +2,8 @@
 
 ## download.sh -- Download Drupal 11 and CiviCRM
 ##
-## drupal10-demo's download pinned to Drupal ^11, as buildkit ships no
-## drupal11-demo; bake.sh copies the shared demo assets. Byte-close to upstream:
+## drupal10-demo's download pinned to Drupal ^11; see install.sh for why it is
+## ours. bake.sh copies the shared demo assets. Byte-close to upstream:
 ## civibuild's harness sources it and aborts on failure, so bare pushd/popd stay.
 # shellcheck disable=SC2164
 

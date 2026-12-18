@@ -16,13 +16,6 @@ done
 # connects as root over the socket without one.
 mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket OR mysql_native_password USING PASSWORD('root'); FLUSH PRIVILEGES;"
 
-# Drupal 11.4+ installs Navigation instead of Toolbar, so buildkit's grant of
-# 'access toolbar' fails `civibuild create`; grant whichever exists.
-sed -i 's@^  drush8 -y role-add-perm demoadmin "access toolbar"$@  drush8 -y role-add-perm demoadmin "access toolbar" || drush8 -y role-add-perm demoadmin "access navigation" || true@' \
-    /home/buildkit/buildkit/src/civibuild.lib.sh
-grep -q 'access navigation' /home/buildkit/buildkit/src/civibuild.lib.sh \
-    || echo "bake.sh: NOTE: upstream 'access toolbar' line changed; Drupal 11.4 toolbar-perm patch no longer applies (probably fixed upstream)" >&2
-
 # robo 5.2.1-5.2.3 need Symfony Console 7.4 (consolidation/robo#1197); Drupal 10
 # ships 6.4, so drush dies. Drop once drush requires a fixed robo.
 sed -i 's@^  composer require drush/drush$@&\n  composer require "consolidation/robo:<5.2.1 || >5.2.3"@' \
@@ -37,16 +30,15 @@ sed -i 's@^  cv api extension.refresh local=1 remote=0$@  for ext in org.civicoo
 grep -q 'for ext in org.civicoop.civirules cividiscount' /home/buildkit/buildkit/app/config/drupal10-demo/install.sh \
     || echo "bake.sh: NOTE: upstream drupal10-demo 'cv api extension.refresh' line changed; the extension move no longer applies" >&2
 
-# civibuild has no drupal11-demo type: install ours over a copy of drupal10-demo,
-# unless upstream ships one.
+# buildkit's own drupal11-demo does not install on Drupal 11.4+: always replace
+# it with ours, over the shared assets of drupal10-demo.
 BK_CONFIG=/home/buildkit/buildkit/app/config
-if [ ! -d "${BK_CONFIG}/drupal11-demo" ]; then
-    cp -r "${BK_CONFIG}/drupal10-demo" "${BK_CONFIG}/drupal11-demo"
-    cp /usr/local/share/civikitchen/site-types/drupal11-demo/download.sh \
-       /usr/local/share/civikitchen/site-types/drupal11-demo/install.sh \
-       "${BK_CONFIG}/drupal11-demo/"
-    chown -R buildkit:buildkit "${BK_CONFIG}/drupal11-demo"
-fi
+rm -rf "${BK_CONFIG}/drupal11-demo"
+cp -r "${BK_CONFIG}/drupal10-demo" "${BK_CONFIG}/drupal11-demo"
+cp /usr/local/share/civikitchen/site-types/drupal11-demo/download.sh \
+   /usr/local/share/civikitchen/site-types/drupal11-demo/install.sh \
+   "${BK_CONFIG}/drupal11-demo/"
+chown -R buildkit:buildkit "${BK_CONFIG}/drupal11-demo"
 
 # A wrong site type must fail here, not in the network retry loop below.
 if [ ! -f "${BK_CONFIG}/${DEFAULT_SITE_TYPE}/download.sh" ]; then
