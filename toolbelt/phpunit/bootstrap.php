@@ -28,22 +28,22 @@ foreach ($ckSites as $ckSite) {
   }
 }
 // There must be a DSN, and every one must name a *_test database.
-$ckBadDsn = NULL;
+$ckUnsafeDatabase = FALSE;
 foreach ($ckTestDsns as $ckDsn) {
   $ckDb = explode('?', ltrim((string) (parse_url($ckDsn, PHP_URL_PATH) ?: ''), '/'))[0];
   if (!str_ends_with($ckDb, '_test')) {
-    $ckBadDsn = $ckDsn;
+    $ckUnsafeDatabase = TRUE;
     break;
   }
 }
-if ($ckTestDsns === [] || $ckBadDsn !== NULL) {
+if ($ckTestDsns === [] || $ckUnsafeDatabase) {
   fwrite(
     STDERR,
-    $ckBadDsn !== NULL
-      ? "ABORT: TEST_DB_DSN does not name a *_test database ({$ckBadDsn}) — headless tests would rebuild it.\n"
-      : "ABORT: no TEST_DB_DSN in \$HOME/.cv.json — headless tests would rebuild the MAIN dev DB.\n"
-      . "Re-provision the stack (`docker compose down -v && up -d`) — the civikitchen\n"
-      . "entrypoint writes TEST_DB_DSN and seeds the civicrm_test scratch DB on first boot.\n",
+    ($ckUnsafeDatabase
+      ? "ABORT: TEST_DB_DSN does not name a *_test database.\n"
+      : "ABORT: no TEST_DB_DSN in \$HOME/.cv.json.\n")
+      . "Headless tests rebuild the database. Check the test user's \$HOME/.cv.json\n"
+      . "and verify that TEST_DB_DSN points to a dedicated scratch database.\n",
   );
   exit(1);
 }

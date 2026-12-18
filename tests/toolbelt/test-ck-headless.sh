@@ -24,6 +24,30 @@ cat > "$work/ext/info.xml" <<'XML'
 </extension>
 XML
 
+# Exercise the real bootstrap without opening a database or loading CiviCRM.
+mkdir -p "$work/bin" "$work/home"
+cat > "$work/bin/cv" <<'SH'
+#!/usr/bin/env bash
+echo '/*BEGINPHP*/ namespace Composer\Autoload; class ClassLoader { function __call($method, $args) {} } /*ENDPHP*/'
+SH
+chmod +x "$work/bin/cv"
+bootstrap() {
+  HOME="$work/home" PATH="$work/bin:$PATH" php "$root/toolbelt/phpunit/bootstrap.php"
+}
+if out="$(bootstrap 2>&1)"; then
+  fail "a missing test DSN must stop the bootstrap"
+fi
+[[ "$out" == *"no TEST_DB_DSN"* ]] || fail "missing test DSN was not diagnosed"
+[[ "$out" != *"down -v"* ]] || fail "a missing DSN should not prompt volume deletion"
+echo '{"sites":{"one":{"TEST_DB_DSN":"mysql://db/widget_test"},"two":{"TEST_DB_DSN":"mysql://fixture:sentinel@db/widget"}}}' > "$work/home/.cv.json"
+if out="$(bootstrap 2>&1)"; then
+  fail "a non-test DSN must stop the bootstrap"
+fi
+[[ "$out" == *"does not name a *_test database"* ]] || fail "unsafe test DSN was not diagnosed"
+[[ "$out" != *"sentinel"* && "$out" != *"mysql://"* ]] || fail "the bootstrap printed a DSN"
+echo '{"sites":{"one":{"TEST_DB_DSN":"mysql://db/widget_test"}}}' > "$work/home/.cv.json"
+bootstrap || fail "a test DSN must pass"
+
 cat > "$work/stubs.php" <<'PHP'
 <?php
 namespace Civi\Test {

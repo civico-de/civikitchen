@@ -16,6 +16,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ### Fixed
 
+- PHPUnit refuses an unsafe test database without printing its connection
+  string or recommending that developers delete their volumes.
 - The Playwright image includes Bun workspace manifests and rebuilds when a
   member moves or its dependencies change. Run from the workspace root.
   The browser job also copies member dependencies into the checkout served by
