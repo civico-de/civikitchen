@@ -19,9 +19,9 @@ no profile):
 | `mariadb-dump` of `civicrm` and `civicrm_test` | 1.0 s, 1 MB gzip |
 | Restore of that dump | 0.9 s |
 
-CI runners are slower than this machine; their per-phase times are not
-measured yet, because the CI log prints the container log only after the
-stack is up, so every line carries the same timestamp.
+These are times from a development machine. The CI log prints the container
+log only after the stack is up, so it gives no per-phase times; the whole
+start on a runner is under [Verification](#verification).
 
 ADR-0018 caches seed data, not the install under it, and only for profiles
 with a `snapshot` block. Most extension repos have none.
@@ -80,8 +80,10 @@ each repo is updated.
 2. A fresh settings file (new site key, signing and credential keys) works
    with tables installed under other keys: no install-time value is
    encrypted, and the dump holds no site URL or path.
-3. Still open: the per-phase times on a CI runner, with
-   `docker compose logs -t`.
+3. On a GitHub runner (amd64, CiviCRM 6.21.3, MariaDB 11.4, 2026-12-18) the
+   image test reports the container healthy after about 5 to 10 s with the
+   restore and 15 to 20 s with the install. It polls every 5 s and the
+   `HEALTHCHECK` every 10 s, so these are coarse.
 
 ## Guards
 
@@ -98,8 +100,8 @@ standalone version and architecture:
 
 ## Consequences
 
-- Expected saving: most of the install phase per CI job and per release
-  smoke test, about 16 s locally, more on slower runners.
+- Saving: about 5 to 15 s per start on a CI runner. The rest of a CI job,
+  the profile, the extensions and the tests, is unchanged.
 - The image grows by about 1 MB.
 - A site that wants a real install, or a locale, or other components, gets
   one; the dump is never used silently outside its parameters.
