@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.82.1] - 2026-12-18
+
 ### Fixed
 
 - The CMS images build again. civicrm-buildkit now ships a `drupal11-demo`
@@ -3464,7 +3466,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.82.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.82.1...HEAD
+[1.82.1]: https://github.com/civico-de/civikitchen/compare/v1.82.0...v1.82.1
 [1.82.0]: https://github.com/civico-de/civikitchen/compare/v1.81.1...v1.82.0
 [1.81.1]: https://github.com/civico-de/civikitchen/compare/v1.81.0...v1.81.1
 [1.81.0]: https://github.com/civico-de/civikitchen/compare/v1.80.0...v1.81.0
