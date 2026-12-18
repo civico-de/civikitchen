@@ -7,23 +7,29 @@ ARG PLAYWRIGHT_VERSION=none
 
 FROM docker:29.10.2-cli AS docker-cli
 
-# No lifecycle scripts: an install hook in a browser suite's tree would run unseen.
-# The wildcards take the project's install settings when it has them.
+# Image.php stages only install inputs. Keep registry settings out of image layers.
 FROM node:24-bookworm-slim AS npm
 WORKDIR /ck
-COPY package.json package-lock.json .npmrc* ./
-RUN npm ci --ignore-scripts --no-audit --no-fund && mkdir bin
+RUN --mount=type=bind,target=/inputs \
+    cp -R /inputs/. . && \
+    npm ci --ignore-scripts --no-audit --no-fund && \
+    node /inputs/resolve-core.cjs > /playwright-core.json && \
+    rm -f .npmrc bunfig.toml Dockerfile resolve-core.cjs
 
 FROM oven/bun:${BUN_VERSION}-slim AS bun
 WORKDIR /ck
-COPY package.json bun.lock .npmrc* bunfig.toml* ./
-RUN bun install --frozen-lockfile && mkdir bin && cp /usr/local/bin/bun bin/
+RUN --mount=type=bind,target=/inputs \
+    cp -R /inputs/. . && \
+    bun install --frozen-lockfile --ignore-scripts && \
+    bun --no-install /inputs/resolve-core.cjs > /playwright-core.json && \
+    rm -f .npmrc bunfig.toml Dockerfile resolve-core.cjs && \
+    mkdir -p bin && cp /usr/local/bin/bun bin/
 
 FROM ${PACKAGE_MANAGER} AS dependencies
 
 # Exported first; its version picks the base image of the last stage.
 FROM scratch AS playwright-core
-COPY --from=dependencies /ck/node_modules/playwright-core/package.json /
+COPY --from=dependencies /playwright-core.json /package.json
 
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker

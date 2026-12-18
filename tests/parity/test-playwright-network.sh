@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The browser job's override step publishes no port and points the site URLs at
-# http://localhost, over the template CI compose or the CMS example. Needs jq and
+# http://localhost, over the template CI compose or the CMS example. Needs Node, jq and
 # the docker CLI, not a daemon.
 set -euo pipefail
 
@@ -13,6 +13,29 @@ trap 'rm -rf "$work"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 value() { php "$root/tests/parity/workflow-value.php" "$workflow" "$@"; }
 step() { php "$root/tests/parity/workflow-step.php" "$workflow" playwright "$1"; }
+
+# An isolated workspace CLI can resolve a different core than the hoisted one.
+install_cli() {
+  local modules="$work/image/$1/node_modules"
+  mkdir -p "$modules/.bin" "$modules/@playwright/test" "$modules/playwright/node_modules/playwright-core"
+  touch "$modules/@playwright/test/cli.js"
+  ln -s ../@playwright/test/cli.js "$modules/.bin/playwright"
+  echo '{"name":"playwright"}' > "$modules/playwright/package.json"
+  printf '{"version":"%s"}\n' "$2" > "$modules/playwright/node_modules/playwright-core/package.json"
+}
+resolve_core() { (cd "$work/image" && node "$root/toolbelt/playwright/resolve-core.cjs"); }
+mkdir -p "$work/image/node_modules/playwright-core"
+echo '{"version":"1.58.0"}' > "$work/image/node_modules/playwright-core/package.json"
+[ "$(resolve_core | jq -r .version)" = 1.58.0 ] || fail "core-only install"
+install_cli packages/ui 1.59.1
+[ "$(resolve_core | jq -r .version)" = 1.59.1 ] || fail "workspace CLI uses the wrong browser"
+install_cli . 1.59.1
+[ "$(resolve_core | jq -r .version)" = 1.59.1 ] || fail "matching CLIs refused"
+install_cli packages/other 1.60.0
+if resolve_core > /dev/null 2> "$work/error"; then
+  fail "multiple CLI versions accepted"
+fi
+grep -q 'multiple Playwright versions' "$work/error" || fail "unexpected version error"
 
 # --- the override step as written, with the runner's temp dir and GITHUB_ENV ---
 step 'Compose override — no published port, create the demo user' > "$work/override.sh"
@@ -88,7 +111,7 @@ step 'Build the declared release output (bun run build)' > "$work/build.sh"
 # The app container serves the checkout: the image's tree lands there on every run, before the build.
 copy='Copy the JS dependencies into the checkout'
 step "$copy" > "$work/copy.sh"
-[ "$(run_step copy.sh false)" = "php /ck playwright cp -R /ck/node_modules ." ] || fail "the copy step runs: $(cat "$work/calls.log")"
+[ "$(run_step copy.sh false)" = "php /ck playwright --copy-dependencies" ] || fail "the copy step runs: $(cat "$work/calls.log")"
 [ "$(jq -r --arg name "$copy" '.[] | select(.name == $name) | .if // ""' <<<"$steps")" = "" ] || fail "the copy step is conditional"
 order=$(jq -c --arg name "$copy" '[.[].name] | [index($name), index("Build the declared release output (bun run build)")]' <<<"$steps")
 jq -e '.[0] < .[1]' <<<"$order" > /dev/null || fail "the copy step does not run before the build: $order"

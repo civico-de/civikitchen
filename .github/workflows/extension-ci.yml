@@ -1689,9 +1689,9 @@ jobs:
       - name: Copy the JS dependencies into the checkout
         run: |
           set -euo pipefail
-          # ck playwright hides an existing node_modules, so the copy would land in a tmpfs.
+          # A browser build must start with the lockfile's dependency trees.
           [ ! -e node_modules ] || { echo "node_modules is already in the checkout; the image's tree cannot replace it" >&2; exit 1; }
-          php "$CK" playwright cp -R /ck/node_modules .
+          php "$CK" playwright --copy-dependencies
 
       # The pages under test load it; the key job made sure Bun drives this job.
       - name: Build the declared release output (bun run build)

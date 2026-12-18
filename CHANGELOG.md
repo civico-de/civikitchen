@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- The Playwright image includes Bun workspace manifests and rebuilds when a
+  member moves or its dependencies change. Run from the workspace root.
+  The browser job also copies member dependencies into the checkout served by
+  the app, so the build and browser use the same locked versions.
+
 ## [1.81.1] - 2026-12-15
 
 ### Fixed

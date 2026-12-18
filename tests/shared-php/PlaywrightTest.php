@@ -53,7 +53,7 @@ final class PlaywrightTest extends TestCase
         [$dependencies, $image] = $runner->builds;
         self::assertSame(['--build-arg', 'PACKAGE_MANAGER=npm', '--target', 'playwright-core'], array_slice($dependencies, 2, 4));
         self::assertSame(['--build-arg', 'PACKAGE_MANAGER=npm', '--build-arg', 'PLAYWRIGHT_VERSION=1.59.1', '-t', $tag], array_slice($image, 2, 6));
-        self::assertSame(['Dockerfile', 'package-lock.json', 'package.json'], $runner->contexts[0]);
+        self::assertSame(['Dockerfile', 'package-lock.json', 'package.json', 'resolve-core.cjs'], $runner->contexts[0]);
         self::assertSame($this->leftovers, $this->buildDirectories(), 'the build context and the export are removed');
     }
 
@@ -79,7 +79,35 @@ final class PlaywrightTest extends TestCase
         (new Image(dirname(__DIR__, 2), $runner))->for($project);
 
         self::assertSame(['--build-arg', 'PACKAGE_MANAGER=bun', '--build-arg', 'BUN_VERSION=1.4.2'], array_slice($runner->builds[0], 2, 4));
-        self::assertSame(['Dockerfile', 'bun.lock', 'package.json'], $runner->contexts[0]);
+        self::assertSame(['Dockerfile', 'bun.lock', 'package.json', 'resolve-core.cjs'], $runner->contexts[0]);
+    }
+
+    public function testBunWorkspaceManifestsKeepTheirPathsAndEnterTheImageTag(): void
+    {
+        $project = $this->project(['bun.lock' => '{}'], [
+            'packageManager' => 'bun@1.4.2',
+            'workspaces' => ['packages/*', '!packages/ignored'],
+        ]);
+        mkdir("{$project}/packages/ui", 0777, true);
+        mkdir("{$project}/packages/ignored");
+        file_put_contents("{$project}/packages/ui/package.json", '{"name":"ui"}');
+        file_put_contents("{$project}/packages/ui/source.js", 'export default 1');
+        file_put_contents("{$project}/packages/ignored/package.json", '{}');
+        $runner = new PlaywrightRunner();
+        $image = new Image(dirname(__DIR__, 2), $runner);
+        $first = $image->for($project);
+        self::assertContains('packages/ui/package.json', $runner->contexts[0]);
+        self::assertNotContains('packages/ui/source.js', $runner->contexts[0]);
+        self::assertNotContains('packages/ignored/package.json', $runner->contexts[0]);
+
+        $runner->imageExists = true;
+        file_put_contents("{$project}/packages/ignored/package.json", '{"name":"ignored"}');
+        self::assertSame($first, $image->for($project));
+        file_put_contents("{$project}/packages/ui/package.json", '{"name":"widgets"}');
+        $second = $image->for($project);
+        self::assertNotSame($first, $second);
+        rename("{$project}/packages/ui", "{$project}/packages/widgets");
+        self::assertNotSame($second, $image->for($project));
     }
 
     public function testInstallSettingsEnterTheBuildAndTheTag(): void
@@ -92,7 +120,7 @@ final class PlaywrightTest extends TestCase
         $with = (new Image(dirname(__DIR__, 2), $runner))->for($project);
 
         self::assertNotSame($without, $with);
-        self::assertSame(['.npmrc', 'Dockerfile', 'bun.lock', 'bunfig.toml', 'package.json'], $runner->contexts[2]);
+        self::assertSame(['.npmrc', 'Dockerfile', 'bun.lock', 'bunfig.toml', 'package.json', 'resolve-core.cjs'], $runner->contexts[2]);
         self::assertSame($this->leftovers, $this->buildDirectories(), 'a context with dotfiles is removed too');
     }
 
@@ -191,6 +219,71 @@ final class PlaywrightTest extends TestCase
         // Piped input reaches the command; a terminal only when both ends are one.
         self::assertContains('-i', $run);
         self::assertSame(posix_isatty(STDIN) && posix_isatty(STDOUT), in_array('-t', $run, true));
+    }
+
+    public function testWorkspaceDependenciesFollowTheProjectMountAndDoNotUseHostModules(): void
+    {
+        $project = $this->project(['bun.lock' => '{}'], [
+            'packageManager' => 'bun@1.4.2',
+            'workspaces' => ['packages' => ['packages/*']],
+        ]);
+        mkdir("{$project}/packages/ui/node_modules", 0777, true);
+        file_put_contents("{$project}/packages/ui/package.json", '{"name":"ui"}');
+        chdir($project);
+        $runner = new PlaywrightRunner();
+        $this->playwright($runner, ['bun', 'run', 'build']);
+        $run = $runner->run();
+        self::assertContains("{$project}/node_modules:rw,exec,nosuid,nodev,mode=1777", $run);
+        self::assertContains("{$project}/packages/ui/node_modules:rw,exec,nosuid,nodev,mode=1777", $run);
+        self::assertSame([$project, 'node_modules', 'packages/ui/node_modules', '--', 'bun', 'run', 'build'], array_slice($run, -7));
+
+        $this->expectExceptionMessage('cannot replace existing');
+        $this->playwright(new PlaywrightRunner(), ['--copy-dependencies']);
+    }
+
+    public function testDirectCliUsesTheCopiedRootOrMemberInsteadOfTheImagePath(): void
+    {
+        $project = $this->project(['bun.lock' => '{}'], [
+            'packageManager' => 'bun@1.4.2',
+            'workspaces' => ['ui'],
+        ]);
+        mkdir("{$project}/ui");
+        file_put_contents("{$project}/ui/package.json", '{"name":"ui"}');
+        chdir($project);
+        $runner = new PlaywrightRunner();
+        $this->playwright($runner, ['playwright', 'test', '--list']);
+        $run = $runner->run();
+        $start = array_search('sh', $run, true);
+        self::assertIsInt($start);
+        $command = array_slice($run, $start);
+        // Run the container command against a local tree, with no Docker daemon.
+        self::assertSame('/ck', $command[4]);
+        $command[4] = "{$project}/image";
+        foreach (['ui/node_modules', 'node_modules'] as $tree) {
+            $bin = "{$project}/image/{$tree}/.bin";
+            mkdir($bin, 0777, true);
+            file_put_contents("{$bin}/playwright", '#!/bin/sh' . "\n" . 'echo "$0 $*"');
+            chmod("{$bin}/playwright", 0755);
+            $result = (new Runner())->capture($command, ['PATH' => '/usr/bin:/bin']);
+            self::assertSame(0, $result['status'], $result['output']);
+            self::assertSame("{$project}/{$tree}/.bin/playwright test --list", trim($result['output']));
+        }
+    }
+
+    public function testOnlyAnExplicitCopyWritesTheWorkspaceDependenciesToTheCheckout(): void
+    {
+        $project = $this->project(['bun.lock' => '{}'], [
+            'packageManager' => 'bun@1.4.2',
+            'workspaces' => ['ui'],
+        ]);
+        mkdir("{$project}/ui");
+        file_put_contents("{$project}/ui/package.json", '{"name":"ui"}');
+        chdir($project);
+        $runner = new PlaywrightRunner();
+        $this->playwright($runner, ['--copy-dependencies']);
+        $run = $runner->run();
+        self::assertNotContains('--tmpfs', $run);
+        self::assertSame([$project, 'node_modules', 'ui/node_modules', '--', 'true'], array_slice($run, -5));
     }
 
     public function testTakesTheNetworkBeforeTheCommand(): void
@@ -348,7 +441,14 @@ final class PlaywrightRunner extends Runner
         $this->commands[] = $command;
         if (array_slice($command, 0, 2) === ['docker', 'build']) {
             $this->builds[] = $command;
-            $this->contexts[] = array_values(array_diff(scandir((string) end($command)) ?: [], ['.', '..']));
+            $context = (string) end($command);
+            $paths = [];
+            $files = new RecursiveDirectoryIterator($context, FilesystemIterator::SKIP_DOTS);
+            foreach (new RecursiveIteratorIterator($files) as $file) {
+                $paths[] = substr($file->getPathname(), strlen($context) + 1);
+            }
+            sort($paths);
+            $this->contexts[] = $paths;
             $export = current(array_filter($command, static fn(string $part): bool => str_starts_with($part, 'type=local,dest=')));
             if ($export === false) {
                 return $this->failure === 'image' ? 1 : 0;

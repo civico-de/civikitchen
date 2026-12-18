@@ -96,4 +96,7 @@ cli() { sed -n 's/^FROM \(docker:[^ ]*-cli\).*/\1/p' "$1"; }
 [ "$(cli "$root/docker/cli/Dockerfile")" = "$(cli "$root/toolbelt/playwright/Dockerfile")" ] \
   || fail "docker/cli/Dockerfile and toolbelt/playwright/Dockerfile pin different docker CLIs"
 
+grep -qxF 'COPY toolbelt/playwright/ /opt/civikitchen/toolbelt/playwright/' "$root/docker/cli/Dockerfile" \
+  || fail "the packaged CLI lacks the Playwright image inputs"
+
 echo "ck wrapper: ok"

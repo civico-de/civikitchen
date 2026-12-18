@@ -16,6 +16,7 @@ final class PlaywrightCommand implements Command
 ck playwright — run a command with the project's Playwright, in Docker
 
   ck playwright [--network <mode>] [--] <command> [<argument> ...]
+  ck playwright --copy-dependencies
 
   ck playwright npm run test:e2e
   ck playwright playwright test --grep @smoke
@@ -32,11 +33,38 @@ LC_*, …) reaches the command.
 
   --network <mode>   the container's network, as `docker run --network` takes it
                      (default: host)
+  --copy-dependencies  copy the installed trees into a clean checkout for CI
 
 Runs on the host. scaffold/ck runs it in a container, so the host needs only Docker.
 TXT;
 
     private const SOCKET = '/var/run/docker.sock';
+
+    // Keep the relative links Bun installs between workspace members, their
+    // private dependencies and the root store. All paths are positional.
+    private const COPY_TREES = <<<'SH'
+source_root=$1
+project=$2
+shift 2
+cli=
+while [ "$1" != -- ]; do
+    if [ -d "$source_root/$1" ]; then
+        mkdir -p "$project/$1"
+        cp -R "$source_root/$1/." "$project/$1/"
+        if [ -z "$cli" ] && [ -x "$project/$1/.bin/playwright" ]; then
+            cli="$project/$1/.bin/playwright"
+        fi
+    fi
+    shift
+done
+shift
+export PATH="$project/node_modules/.bin:$PATH"
+if [ "$1" = playwright ] && [ -n "$cli" ]; then
+    shift
+    exec "$cli" "$@"
+fi
+exec "$@"
+SH;
 
     /** Variables that describe the host; the container has its own or reaches Docker through the socket. */
     private const HOST_ONLY = [
@@ -56,6 +84,10 @@ TXT;
         if ($arguments === [] || in_array($arguments[0], ['-h', '--help'], true)) {
             echo self::USAGE, "\n";
             return $arguments === [] ? 2 : 0;
+        }
+        $copy = $arguments === ['--copy-dependencies'];
+        if ($copy) {
+            $arguments = ['true'];
         }
         $network = 'host';
         while ($arguments !== [] && str_starts_with($arguments[0], '--')) {
@@ -77,15 +109,36 @@ TXT;
         $directory = (string) realpath((string) getcwd());
         $workTree = Files::worktreeRoot();
         $project = $this->project($directory, $workTree);
-        $image = (new Image($this->checkoutRoot, $this->runner))->for($project);
+        $members = Image::workspaceDirectories($project);
+        $trees = ['node_modules'];
+        foreach ($members as $member) {
+            $trees[] = "{$member}/node_modules";
+        }
+        if ($copy || $members !== []) {
+            foreach ($trees as $tree) {
+                $path = "{$project}/{$tree}";
+                if (is_link($path) || ($copy && file_exists($path))) {
+                    throw new RuntimeException("cannot replace existing {$path}");
+                }
+            }
+            $arguments = ['sh', '-ec', self::COPY_TREES, 'ck-playwright', '/ck', $project, ...$trees, '--', ...$arguments];
+        }
+        $image = (new Image($this->checkoutRoot, $this->runner))->for($project, $members);
         $command = [
             'docker', 'run', '--rm', '--init', '-i', '--ipc=host', '--network', $network,
             '--user', posix_getuid() . ':' . posix_getgid(), '--group-add', $this->socketGroup($image), '-e', 'HOME=/tmp',
             '-v', self::SOCKET . ':' . self::SOCKET, '-v', "{$workTree}:{$workTree}", '-w', $directory,
         ];
+        // A workspace needs its installed links at their project-relative
+        // paths. Only the CI copy operation writes to the checkout.
+        if (!$copy && $members !== []) {
+            foreach ($trees as $tree) {
+                array_push($command, '--tmpfs', "{$project}/{$tree}:rw,exec,nosuid,nodev,mode=1777");
+            }
+        }
         // A tree installed on the host would shadow the image's, and its native binaries may not even run here.
         for ($parent = $project; str_starts_with($parent, $workTree); $parent = dirname($parent)) {
-            if (is_dir("{$parent}/node_modules")) {
+            if (($parent !== $project || $members === []) && is_dir("{$parent}/node_modules")) {
                 array_push($command, '--mount', "type=tmpfs,destination={$parent}/node_modules");
             }
             if ($parent === $workTree) {

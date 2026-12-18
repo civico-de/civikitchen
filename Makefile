@@ -334,7 +334,7 @@ test-compose-config: ## Every shipped compose file passes `docker compose config
 	bash tests/parity/test-compose-config.sh
 
 # Browser jobs on one self-hosted host share its ports and its netns.
-test-playwright-network: $(VENDOR_STAMP) ## The browser job publishes no port and runs its suite in the app's netns
+test-playwright-network: $(VENDOR_STAMP) | $(NODE) ## The browser job uses the matching image and runs its suite in the app's netns
 	bash tests/parity/test-playwright-network.sh
 
 test-stack-actions: $(VENDOR_STAMP) ## The stack actions boot and tear down as written; the e2e job publishes on localhost

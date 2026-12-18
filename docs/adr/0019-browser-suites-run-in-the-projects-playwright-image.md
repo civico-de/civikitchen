@@ -27,11 +27,11 @@ per project from `toolbelt/playwright/Dockerfile`:
   project's tree resolves, with its browsers and Node;
 - the project's tree, installed in a build stage from its one lockfile and
   its `.npmrc` or `bunfig.toml`: `npm ci --ignore-scripts`, or
-  `bun install --frozen-lockfile` with the Bun that `packageManager` pins,
+  `bun install --frozen-lockfile --ignore-scripts` with the Bun that `packageManager` pins,
   which the image also carries;
 - the docker CLI and the compose plugin.
 
-The tag hashes the Dockerfile, those files and `DOCKER_DEFAULT_PLATFORM`, so
+The tag hashes the Dockerfile, the version resolver, those inputs and `DOCKER_DEFAULT_PLATFORM`, so
 each lockfile is built once per platform. The run mounts the git work tree at
 its own path, works in the current directory, runs as the host user, mounts
 the Docker socket and passes every environment variable but the host's paths,
@@ -53,8 +53,19 @@ Bun's lockfile format needs a parser here.
 The tree lives at `/ck/node_modules`, linked from `/node_modules`. Node looks
 for packages in every parent directory up to `/`, so a project at any path
 finds it, and nothing is written into the work tree. A `node_modules` on the
-host is hidden behind an empty tmpfs: its native binaries may not run in the
-image, and it would shadow the image's tree.
+host is hidden behind a tmpfs because its native binaries may be incompatible
+with the image.
+
+Run Bun workspace projects from the directory with the lockfile. The image
+build uses the root manifest and the declared member manifests at their
+relative paths. Each path and its contents participate in the cache key.
+The image uses the version of `playwright-core` resolved by the installed
+Playwright CLI, even if only a member declares it. All installed CLIs must
+resolve the same version because the image provides one set of browsers.
+When running a workspace command, ck copies the installed root and member
+trees into temporary mounts at their corresponding paths. This preserves
+relative links between packages and lets local imports use the mounted
+source. Large workspaces require enough memory for these copies.
 
 The same-path mount and the socket keep suites working that call
 `docker compose exec … cv` against their stack, and paths in configs, reports
@@ -70,11 +81,10 @@ The first run for a lockfile pulls the Playwright image and installs the tree,
 which takes minutes; later runs start at once. An older tag stays until it is
 removed (`docker images civikitchen-playwright`).
 
-The build sees package.json, the lockfile and the install settings, and no
-other file and no environment. A dependency from a local path or from a
-registry that needs a token does not install, nor does a Bun project whose
-own install script reads its files. A workspace member, whose lockfile lies in
-the workspace root, is refused.
+The build sees the package manifests, lockfile and install settings.
+Both npm and Bun skip install scripts. Projects depending on an install
+script or a local directory outside the workspace need a separate build.
+Starting in a member directory without its own lockfile is refused.
 
 There is no headed browser. UI mode (`--ui-host=127.0.0.1`), `show-report` and
 `show-trace` serve their pages over HTTP instead.
@@ -84,6 +94,8 @@ for Docker Engine and colima; rootless Docker keeps its socket elsewhere.
 
 The browser job no longer reads `node_version`, and its suite reaches the site
 at `http://localhost`. The app container serves the checkout, so the job
-copies the image's tree there before the build. `playwright-e2e.yml` keeps
+uses `ck playwright --copy-dependencies` to populate the clean checkout
+before the build. The command refuses existing dependency directories.
+`playwright-e2e.yml` keeps
 its command inputs and offers `ck playwright` as `$CK`. The GitLab template
 still installs into its throwaway job container.

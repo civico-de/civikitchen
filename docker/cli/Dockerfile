@@ -25,7 +25,7 @@ COPY package.json package-lock.json /opt/civikitchen/
 COPY toolbelt/bin/ck /opt/civikitchen/toolbelt/bin/ck
 COPY toolbelt/lib/php /opt/civikitchen/toolbelt/lib/php
 COPY scaffold/template/extension/.docker/docker-compose.sidecars.yml /opt/civikitchen/scaffold/template/extension/.docker/docker-compose.sidecars.yml
-COPY toolbelt/playwright/Dockerfile /opt/civikitchen/toolbelt/playwright/Dockerfile
+COPY toolbelt/playwright/ /opt/civikitchen/toolbelt/playwright/
 COPY scaffold/ckup /opt/civikitchen/scaffold/ckup
 COPY scaffold/preview/compose.yml /opt/civikitchen/scaffold/preview/compose.yml
 COPY scaffold/proxy/docker-compose.yml /opt/civikitchen/scaffold/proxy/docker-compose.yml
