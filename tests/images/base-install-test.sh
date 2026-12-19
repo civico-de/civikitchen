@@ -28,8 +28,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Over TCP: the entrypoint's temporary init server answers on the socket only.
 root_sql() { # <db container> <sql>
-    docker exec "$1" sh -c 'command -v mariadb >/dev/null && exec mariadb -uroot -proot -N -e "$1" || exec mysql -uroot -proot -N -e "$1"' sh "$2" 2>/dev/null
+    docker exec "$1" sh -c 'command -v mariadb >/dev/null && exec mariadb -h127.0.0.1 -uroot -proot -N -e "$1" || exec mysql -h127.0.0.1 -uroot -proot -N -e "$1"' sh "$2"
 }
 
 # boot <leg> [docker run args...]: a fresh database and site; the log lands in
@@ -43,11 +44,13 @@ boot() {
         -e MYSQL_USER=civicrm -e MYSQL_PASSWORD=civicrm \
         "${DATABASE_IMAGE}" >/dev/null
     if [ -n "${BOOT_SEED:-}" ]; then
-        until root_sql "${SLUG}-${leg}-db" "USE civicrm; ${BOOT_SEED}"; do
-            [ "${waited}" -lt 120 ] || { echo "!! ${leg}: could not seed the database"; return 1; }
+        until root_sql "${SLUG}-${leg}-db" "USE civicrm" 2>/dev/null; do
+            [ "${waited}" -lt 120 ] || { echo "!! ${leg}: the database did not come up"; docker logs --tail 20 "${SLUG}-${leg}-db"; return 1; }
             sleep 2
             waited=$((waited + 2))
         done
+        # Once: a seed that applied in part cannot be repeated.
+        root_sql "${SLUG}-${leg}-db" "USE civicrm; ${BOOT_SEED}" || { echo "!! ${leg}: could not seed the database"; return 1; }
     fi
     docker run -d --name "${SLUG}-${leg}-app" --network "${NET}" \
         -e CIVICRM_AUTO_INSTALL=1 -e CIVICRM_DB_HOST="${leg}-db" \
