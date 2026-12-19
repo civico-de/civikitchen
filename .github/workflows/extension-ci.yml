@@ -342,13 +342,12 @@ jobs:
           echo "stack image: ${image:-default of the compose file}"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
-  # Template-managed files must match the template (ckinit --check);
-  # deliberate deviations are declared in the repo's civikitchen.yaml.
-  template:
+  # The checks that need no stack share one job, since each takes seconds and a
+  # runner start costs more. The scans run even when an earlier check failed.
+  checks:
     concurrency:
-      group: ck-${{ github.repository }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ github.workflow }}-${{ inputs.image }}-template
+      group: ck-${{ github.repository }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ github.workflow }}-${{ inputs.image }}-checks
       cancel-in-progress: true
-    if: ${{ inputs.check_template }}
     runs-on: ${{ inputs.runs_on || vars.CK_RUNS_ON_SMALL || vars.CK_RUNS_ON || 'ubuntu-latest' }}
     timeout-minutes: 120
     defaults:
@@ -365,6 +364,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: toolbelt
         with:
           persist-credentials: false
           repository: civico-de/civikitchen
@@ -374,7 +374,7 @@ jobs:
       # the check needs the defaults file the ci job's ckconform reads.
       - name: Decide whether the policy checkout needs a token
         id: need-token
-        if: ${{ (inputs.policy_defaults || vars.CK_POLICY_DEFAULTS) != '' }}
+        if: ${{ inputs.check_template && (inputs.policy_defaults || vars.CK_POLICY_DEFAULTS) != '' }}
         env:
           CK_COMPOSER_APP_ID: ${{ secrets.composer_app_id }}
           CK_COMPOSER_APP_PRIVATE_KEY: ${{ secrets.composer_app_private_key }}
@@ -401,16 +401,19 @@ jobs:
           repositories: ${{ steps.need-token.outputs.repository }}
           permission-contents: read
       - name: Check out the organisation policy defaults
-        if: ${{ (inputs.policy_defaults || vars.CK_POLICY_DEFAULTS) != '' }}
+        if: ${{ inputs.check_template && (inputs.policy_defaults || vars.CK_POLICY_DEFAULTS) != '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ inputs.policy_defaults || vars.CK_POLICY_DEFAULTS }}
           token: ${{ steps.app.outputs.token || github.token }}
           path: .civikitchen-siblings/policy
+      # Template-managed files must match the template; deliberate deviations are
+      # declared in the repo's civikitchen.yaml.
       # The helper checkouts live at the workspace root, not in the extension
       # directory, so they are addressed absolutely.
       - name: Check template drift (ckinit --check)
+        if: ${{ inputs.check_template }}
         env:
           # Self-hosted runners share one IP, so anonymous GitHub downloads hit its quota.
           COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
@@ -433,31 +436,11 @@ jobs:
             *) php "$GITHUB_WORKSPACE/.civikitchen-ci/scaffold/ckinit.php" --check "$GITHUB_WORKSPACE" ;;
           esac
 
-  # Known vulnerabilities in the committed lockfiles, on a bare runner. Not
-  # optional: an exception is a single finding in osv-scanner.toml.
-  osv:
-    concurrency:
-      group: ck-${{ github.repository }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ github.workflow }}-${{ inputs.image }}-osv
-      cancel-in-progress: true
-    runs-on: ${{ inputs.runs_on || vars.CK_RUNS_ON_SMALL || vars.CK_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 120
-    defaults:
-      run:
-        working-directory: ${{ inputs.working_directory }}
-    steps:
-      - name: Refuse a self-hosted runner for a public repository
-        if: runner.environment == 'self-hosted' && github.event.repository.visibility == 'public'
-        working-directory: .
-        run: |
-          echo "::error::public repository on a self-hosted runner: set runs_on and CK_RUNS_ON to a GitHub-hosted label" >&2
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       # Version and checksum are pinned; the hashes are the release's
       # osv-scanner_SHA256SUMS entries. Both Linux architectures, for arm64 runners.
       - name: Install osv-scanner
+        id: install-osv
+        if: ${{ !cancelled() && steps.toolbelt.outcome == 'success' }}
         env:
           CK_OSV_VERSION: v2.4.0
         run: |
@@ -483,9 +466,10 @@ jobs:
           "$RUNNER_TEMP/osv-scanner" --version
 
       # One -L per lockfile: a directory scan would also read the lockfiles inside
-      # vendor/ and node_modules/. No lockfile passes with a log line. Exceptions sit
-      # in osv-scanner.toml beside the lockfiles (docs/extension-standards.md).
+      # vendor/ and node_modules/. No lockfile passes with a log line. Not
+      # optional: an exception is a single finding in osv-scanner.toml beside the lockfiles.
       - name: Scan lockfiles for known vulnerabilities (osv-scanner)
+        if: ${{ !cancelled() && steps.install-osv.outcome == 'success' }}
         run: |
           set -euo pipefail
           args=()
@@ -509,40 +493,17 @@ jobs:
           fi
           exit "$rc"
 
-  # Committed credentials, on a bare runner. Not optional: a false positive
-  # gets an expiring .trivyignore.yaml entry scoped to its rule and path.
-  security:
-    concurrency:
-      group: ck-${{ github.repository }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ github.workflow }}-${{ inputs.image }}-security
-      cancel-in-progress: true
-    runs-on: ${{ inputs.runs_on || vars.CK_RUNS_ON_SMALL || vars.CK_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 120
-    defaults:
-      run:
-        working-directory: ${{ inputs.working_directory }}
-    steps:
-      - name: Refuse a self-hosted runner for a public repository
-        if: runner.environment == 'self-hosted' && github.event.repository.visibility == 'public'
-        working-directory: .
-        run: |
-          echo "::error::public repository on a self-hosted runner: set runs_on and CK_RUNS_ON to a GitHub-hosted label" >&2
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: civico-de/civikitchen
-          ref: ${{ job.workflow_sha }}
-          path: .civikitchen-ci
       - name: Install trivy
+        id: install-trivy
+        if: ${{ !cancelled() && steps.toolbelt.outcome == 'success' }}
         run: '"$GITHUB_WORKSPACE/.civikitchen-ci/.github/scripts/install-trivy.sh"'
 
+      # Not optional: a false positive gets an expiring .trivyignore.yaml entry
+      # scoped to its rule and path.
       # Dependency trees and the helper checkouts are not the repository's source
       # and hold upstream fake-key fixtures.
       - name: Scan repository source for secrets (trivy)
+        if: ${{ !cancelled() && steps.install-trivy.outcome == 'success' }}
         run: |
           set -euo pipefail
           ignore_args=()

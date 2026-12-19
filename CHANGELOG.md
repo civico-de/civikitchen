@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Changed
+
+- The jobs `template`, `osv` and `security` of `extension-ci.yml` are one job,
+  `checks`, so a run needs two runner starts fewer. Each check still reports
+  when another one failed. A branch protection rule that requires one of the
+  old check names needs `checks` in its place.
+
 ## [1.82.1] - 2026-12-18
 
 ### Fixed

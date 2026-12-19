@@ -41,7 +41,7 @@ stack ([Running the CI gates locally](extension-development.md#running-the-ci-ga
 | cksmarty | Every template compiles in the booted stack | [cksmarty](#cksmarty) |
 | ckeslint | oxlint over JS and TS | [Linting JavaScript](#linting-javascript) |
 
-`extension-ci.yml` adds jobs on the runner: the template drift check
+`extension-ci.yml` adds the job `checks` on the runner: the template drift check
 (`ckinit --check`, input `check_template`), the
 [lockfile scan](#dependencies-osv-scanner-in-extension-ciyml) and the
 [secret scan](#repository-secrets-trivy-in-extension-ciyml). The opt-in jobs
@@ -738,7 +738,7 @@ runs on; neither replaces the other.
 
 ### Dependencies: `osv-scanner` in `extension-ci.yml`
 
-The dependency scan runs as its own job, without booting a stack. It reads
+The dependency scan runs in the `checks` job, without booting a stack. It reads
 the committed composer.lock, package-lock.json and bun.lock in the extension
 directory, not recursively, so dependencies' own lockfiles are ignored. A
 repo with none of the three passes and says so in the log.
@@ -767,8 +767,8 @@ reported as unused.
 
 ### Repository secrets: `trivy` in `extension-ci.yml`
 
-A separate mandatory job scans the checked-out source with Trivy's secret
-scanner. Tests and fixtures stay in scope, since a credential committed as
+A mandatory step of the `checks` job scans the checked-out source with Trivy's
+secret scanner, even when an earlier check failed. Tests and fixtures stay in scope, since a credential committed as
 test data still needs rotation. vendor/, node_modules/ and the workflow's
 helper checkout are excluded.
 

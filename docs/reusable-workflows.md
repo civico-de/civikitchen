@@ -31,7 +31,7 @@ the gates check is in [Extension standards](extension-standards.md).
 | `key` | empty | Cross-check of info.xml's `<file>`; a different value fails the run | — |
 | `working_directory` | `.` | The extension's directory in a repository of several extensions | [Working directory](#working-directory) |
 | `compose_file` | `.docker/docker-compose.ci.yml` | The stack's compose file, relative to `working_directory` | — |
-| `check_template` | `true` | The template drift job (`ckinit --check`) | [Managed and seeded template files](extension-development.md#managed-and-seeded-template-files) |
+| `check_template` | `true` | The template drift check (`ckinit --check`) in the `checks` job | [Managed and seeded template files](extension-development.md#managed-and-seeded-template-files) |
 | `image` | empty | Overrides the stack's image. Empty takes `:standalone-<minor>` of `policy.civicrm`, else the compose file's default; setting both is an error | [Repository policy](extension-standards.md#repository-policy-civikitchenyaml) |
 | `matrix_images`, `lifecycle`, `upgrade_from_last_release`, `schema_parity`, `core_upgrade_from`, `matrix_core_upgrade` | off | Compatibility jobs | [Compatibility](extension-standards.md#compatibility-test-the-range-you-claim) |
 | `npm_ci`, `js_tests`, `bun`, `playwright`, `matrix_playwright` | off | Frontend install, JS tests and the browser job | [Frontend](extension-standards.md#frontend-js-dependencies-js-tests-and-browser-tests) |
@@ -103,8 +103,7 @@ All jobs except those of `extension-docs.yml` pick their runner in this order:
 2. the caller repository's `CK_RUNS_ON` variable,
 3. `ubuntu-latest`.
 
-In `extension-ci.yml`, the jobs that boot no stack (`key`, `template`, `osv`,
-`security`) read the `CK_RUNS_ON_SMALL` variable before `CK_RUNS_ON`.
+In `extension-ci.yml`, the jobs that boot no stack (`key`, `checks`) read the `CK_RUNS_ON_SMALL` variable before `CK_RUNS_ON`.
 
 GitHub-hosted runners bring every tool the workflows call. A self-hosted
 runner needs these on the host; Node and Bun come from their setup actions:

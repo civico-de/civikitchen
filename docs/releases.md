@@ -58,7 +58,7 @@ In `.docker/docker-compose.ci.yml`:
 image: ${CIVIKITCHEN_IMAGE:-ghcr.io/civico-de/civikitchen:v1}
 ```
 
-There is no third pin. The drift job checks the template out at the commit the
+There is no third pin. The drift check reads the template at the commit the
 caller's own ref resolved to, so it compares against whatever the caller
 pinned: v1, main or a SHA.
 
