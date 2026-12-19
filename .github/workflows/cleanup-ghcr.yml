@@ -22,7 +22,7 @@ jobs:
     permissions:
       packages: write
     steps:
-      - uses: civico-de/ghcr-prune@7274f640dc305f1a53b4bed712edcc98ff8fb063 # v2.0.0
+      - uses: civico-de/ghcr-prune@92e4ad572d3919ec44926efd85f0a846fe4dbac5 # v2.0.1
         with:
           packages: |
             civikitchen
