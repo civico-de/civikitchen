@@ -14,6 +14,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.84.0] - 2026-12-20
+
 ### Added
 
 - **Breaking:** ckconform's new `api4-meta-permission` check fails when an APIv4
@@ -3484,7 +3486,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.83.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.84.0...HEAD
+[1.84.0]: https://github.com/civico-de/civikitchen/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/civico-de/civikitchen/compare/v1.82.1...v1.83.0
 [1.82.1]: https://github.com/civico-de/civikitchen/compare/v1.82.0...v1.82.1
 [1.82.0]: https://github.com/civico-de/civikitchen/compare/v1.81.1...v1.82.0
