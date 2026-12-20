@@ -14,6 +14,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Added
+
+- **Breaking:** ckconform's new `api4-meta-permission` check fails when an APIv4
+  entity's `permissions()` asks for more than `access CiviCRM` under `meta`,
+  `getFields` or `getActions`. One such entity breaks the API Explorer for every
+  user without that permission, and a searchable one SearchKit's "New Search"
+  and FormBuilder too. Use
+  `'meta' => ['access CiviCRM']` and guard the records in `get` and `default`.
+
 ## [1.83.0] - 2026-12-19
 
 ### Changed

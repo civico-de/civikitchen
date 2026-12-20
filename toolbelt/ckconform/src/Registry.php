@@ -64,6 +64,7 @@ final class Registry
         Check\Api4EntityCheck::class,
         Check\Api4SelfEntityCheck::class,
         Check\Api4LiteralEntityCheck::class,
+        Check\Api4MetaPermissionCheck::class,
         Check\RiverleaCustomPropertyCheck::class,
         Check\LockfileCheck::class,
         Check\NpmInstallCheck::class,
