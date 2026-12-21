@@ -41,7 +41,7 @@ final class LintCommand implements Command
         }
         $repository = new Files($this->checkoutRoot, $this->runner);
         if (!$repository->isGitCheckout()) {
-            return $this->error('not a git checkout - the file list comes from git ls-files.');
+            return $this->error('not a git checkout - ' . (Files::unmountedWorktreeHint() ?? 'the file list comes from git ls-files.'));
         }
         if ($paths === [] && !$all) {
             $paths = $repository->changedPhp();

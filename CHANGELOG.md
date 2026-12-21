@@ -14,6 +14,15 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Fixed
+
+- `cklint`, `ckfmt`, `ckanalyze`, `ckmigrate`, `ckchangelog` and `ckconform`'s
+  tag check name the cause when they run in a linked git worktree whose git
+  directory the container does not mount, as after a plain `docker compose up`:
+  the missing directory, and that `ckup` or a mount of the main repository's git
+  directory at its own path fixes it. They no longer report only "not a git
+  checkout".
+
 ## [1.84.0] - 2026-12-20
 
 ### Added

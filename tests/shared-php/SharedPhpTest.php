@@ -1339,6 +1339,62 @@ final class SharedPhpTest extends TestCase
         );
     }
 
+    public function testUnmountedWorktreeHintNamesTheGitDirectoryToMount(): void
+    {
+        $root = $this->temporary . '/unmounted';
+        mkdir($root . '/addon', 0700, true);
+        file_put_contents($root . '/.git', "gitdir: /host/repo/.git/worktrees/unmounted\n");
+        $before = getcwd();
+        chdir($root . '/addon');
+        try {
+            self::assertSame(
+                "this linked worktree's git directory /host/repo/.git/worktrees/unmounted is not mounted - start the stack with ckup, "
+                . 'or mount /host/repo/.git at that same path.',
+                Files::unmountedWorktreeHint(),
+            );
+        } finally {
+            chdir($before === false ? dirname(__DIR__, 2) : $before);
+        }
+    }
+
+    public function testUnmountedWorktreeHintResolvesARelativeGitdirFromTheWorktreeRoot(): void
+    {
+        $root = $this->temporary . '/relative/wt';
+        mkdir($root . '/addon', 0700, true);
+        file_put_contents($root . '/.git', "gitdir: ../repo/.git/worktrees/wt\n");
+        $before = getcwd();
+        chdir($root . '/addon');
+        try {
+            $repository = (string) realpath($this->temporary . '/relative') . '/repo/.git';
+            self::assertSame(
+                "this linked worktree's git directory {$repository}/worktrees/wt is not mounted - start the stack with ckup, "
+                . "or mount {$repository} at that same path.",
+                Files::unmountedWorktreeHint(),
+            );
+        } finally {
+            chdir($before === false ? dirname(__DIR__, 2) : $before);
+        }
+    }
+
+    public function testUnmountedWorktreeHintStaysSilentWhereGitCanReadTheCheckout(): void
+    {
+        $main = $this->temporary . '/main';
+        mkdir($main);
+        (new Runner())->capture(['git', 'init', '-q'], null, $main);
+        (new Runner())->capture(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-q', '--allow-empty', '-m', 'init'], null, $main);
+        (new Runner())->capture(['git', 'worktree', 'add', '-q', $this->temporary . '/linked'], null, $main);
+        mkdir($this->temporary . '/loose');
+        $before = getcwd();
+        try {
+            foreach (['main', 'linked', 'loose'] as $directory) {
+                chdir($this->temporary . '/' . $directory);
+                self::assertNull(Files::unmountedWorktreeHint(), $directory);
+            }
+        } finally {
+            chdir($before === false ? dirname(__DIR__, 2) : $before);
+        }
+    }
+
     public function testReleaseRoutesGitThroughTheGuardedEntryPoint(): void
     {
         $root = $this->temporary . '/release';

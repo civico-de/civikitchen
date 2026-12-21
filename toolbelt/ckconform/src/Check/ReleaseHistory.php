@@ -6,6 +6,7 @@ namespace CiviKitchen\Ckconform\Check;
 
 use CiviKitchen\Ckconform\Context;
 use CiviKitchen\Ckconform\Reporter;
+use CiviKitchen\Toolbelt\Repository\Files;
 
 /**
  * The tag the release checks compare against, or the reason there is none;
@@ -24,7 +25,8 @@ final class ReleaseHistory
     public static function read(Context $context): self
     {
         if (!$context->isGitRepo()) {
-            return new self(null, 'not a git checkout, so there is no tag to compare against');
+            return new self(null, 'not a git checkout, so there is no tag to compare against'
+                . (($hint = Files::unmountedWorktreeHint()) === null ? '' : " ({$hint})"));
         }
         if ($context->isShallowClone()) {
             return new self(

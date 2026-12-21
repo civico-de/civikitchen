@@ -20,6 +20,39 @@ final class Files
         return $this->git(['rev-parse', '--is-inside-work-tree'])['status'] === 0;
     }
 
+    /**
+     * Why git finds no checkout here when the cwd sits in a linked worktree whose
+     * git directory is absent, as in a container that mounts only the worktree.
+     */
+    public static function unmountedWorktreeHint(): ?string
+    {
+        $gitFile = self::worktreeRoot() . '/.git';
+        if (!is_file($gitFile) || preg_match('/^gitdir: (.+)$/m', (string) file_get_contents($gitFile), $match) !== 1) {
+            return null;
+        }
+        $gitDirectory = self::lexicalPath(trim($match[1]), dirname($gitFile));
+        if (is_dir($gitDirectory)) {
+            return null;
+        }
+        $commonDirectory = basename(dirname($gitDirectory)) === 'worktrees' ? dirname($gitDirectory, 2) : $gitDirectory;
+        return "this linked worktree's git directory {$gitDirectory} is not mounted - start the stack with ckup, "
+            . "or mount {$commonDirectory} at that same path.";
+    }
+
+    /** An absolute path with `.` and `..` resolved by name, for a path that may not exist. */
+    private static function lexicalPath(string $path, string $base): string
+    {
+        $parts = [];
+        foreach (explode('/', str_starts_with($path, '/') ? $path : $base . '/' . $path) as $part) {
+            if ($part === '..') {
+                array_pop($parts);
+            } elseif ($part !== '' && $part !== '.') {
+                $parts[] = $part;
+            }
+        }
+        return '/' . implode('/', $parts);
+    }
+
     /** @param list<string> $extensions @param list<string> $scope @return list<string> */
     public function source(array $extensions, array $scope = [], bool $excludeGenerated = true, bool $includeUntracked = false): array
     {

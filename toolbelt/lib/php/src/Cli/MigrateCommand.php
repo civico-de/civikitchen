@@ -48,7 +48,7 @@ final class MigrateCommand implements Command
         }
         $repository = new Files($this->checkoutRoot, $this->runner);
         if (!$repository->isGitCheckout()) {
-            fwrite(STDERR, "ckmigrate: not a git checkout - run it where git diff can show what changed.\n");
+            fwrite(STDERR, 'ckmigrate: not a git checkout - ' . (Files::unmountedWorktreeHint() ?? 'run it where git diff can show what changed.') . "\n");
             return 2;
         }
         $templateCustom = (new Policy($this->checkoutRoot, $this->runner))->value('template_custom');

@@ -65,7 +65,7 @@ final class ChangelogCommand implements Command
         }
         $git = new Files((string) getcwd());
         if (!$git->isGitCheckout()) {
-            fwrite(STDERR, "ckchangelog: published needs a git checkout with its tags\n");
+            fwrite(STDERR, 'ckchangelog: published needs a git checkout with its tags' . (($hint = Files::unmountedWorktreeHint()) === null ? '' : " - {$hint}") . "\n");
             return 2;
         }
         $changed = [];
