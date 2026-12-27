@@ -22,6 +22,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
   the missing directory, and that `ckup` or a mount of the main repository's git
   directory at its own path fixes it. They no longer report only "not a git
   checkout".
+- The `drupal11` images build again: their site stays on Drush 13, because
+  Drush 15 removed the `drush` command.
+- `joomla-master` builds again after CiviCRM core removed its `package.json`.
 
 ## [1.84.0] - 2026-12-20
 

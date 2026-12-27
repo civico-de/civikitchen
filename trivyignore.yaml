@@ -381,6 +381,17 @@ vulnerabilities:
       after a buildkit rebuild; 8.23.0 clears it.
     expired_at: 2027-01-31
 
+  - id: CVE-2026-145165
+    paths:
+      - "home/buildkit/buildkit/tools/civilint/node_modules/**"
+    statement: >-
+      domutils 1.5.1 via jshint@2.13.4 -> htmlparser2@3.8.3. The slow function
+      is removeSubsets(), which neither calls. jshint uses only htmlparser2's
+      Parser, and htmlparser2 requires domutils lazily, for its FeedHandler, so
+      the package is never loaded. Recheck after a buildkit rebuild; upstream
+      dropping jshint or its htmlparser2 3.8 pin clears it.
+    expired_at: 2027-01-31
+
   - id: CVE-2025-7783
     statement: >-
       form-data 2.3.3 via karma-phantomjs-launcher@1.0.4 ->

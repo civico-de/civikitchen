@@ -40,6 +40,18 @@ cp /usr/local/share/civikitchen/site-types/drupal11-demo/download.sh \
    "${BK_CONFIG}/drupal11-demo/"
 chown -R buildkit:buildkit "${BK_CONFIG}/drupal11-demo"
 
+# Core master ships no package.json, but its bin/setup.sh, which only joomla-demo
+# runs in full, still calls npm install. Drop once core's setup.sh checks for it.
+BK_JOOMLA_DOWNLOAD="${BK_CONFIG}/joomla-demo/download.sh"
+cat > /tmp/setup-npm-guard.sh <<'GUARD'
+  sed -i 's/^    if has_commands karma ; then$/    if [ ! -f package.json ]; then\n      :\n    elif has_commands karma ; then/' \
+    src/civicrm/admin/civicrm/bin/setup.sh
+GUARD
+sed -i '/^  git_set_hooks civicrm-packages /r /tmp/setup-npm-guard.sh' "${BK_JOOMLA_DOWNLOAD}"
+rm /tmp/setup-npm-guard.sh
+grep -q 'if \[ ! -f package.json \]' "${BK_JOOMLA_DOWNLOAD}" \
+    || echo "bake.sh: NOTE: upstream joomla-demo 'git_set_hooks civicrm-packages' line changed; the npm guard no longer applies" >&2
+
 # A wrong site type must fail here, not in the network retry loop below.
 if [ ! -f "${BK_CONFIG}/${DEFAULT_SITE_TYPE}/download.sh" ]; then
     echo "bake.sh: unknown or incomplete civibuild site type '${DEFAULT_SITE_TYPE}' (missing ${BK_CONFIG}/${DEFAULT_SITE_TYPE}/download.sh)" >&2
