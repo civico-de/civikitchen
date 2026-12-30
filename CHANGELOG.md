@@ -14,8 +14,14 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.84.1] - 2026-12-30
+
 ### Fixed
 
+- `ckrelease verify` rejects archive entries covered by `policy.dist.exclude`,
+  including files beneath directories matched by a pattern.
+- `cklifecycle` checks new and rotated log files for errors without counting
+  messages written before the lifecycle check.
 - `cklint`, `ckfmt`, `ckanalyze`, `ckmigrate`, `ckchangelog` and `ckconform`'s
   tag check name the cause when they run in a linked git worktree whose git
   directory the container does not mount, as after a plain `docker compose up`:
@@ -3501,7 +3507,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.84.0...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.84.1...HEAD
+[1.84.1]: https://github.com/civico-de/civikitchen/compare/v1.84.0...v1.84.1
 [1.84.0]: https://github.com/civico-de/civikitchen/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/civico-de/civikitchen/compare/v1.82.1...v1.83.0
 [1.82.1]: https://github.com/civico-de/civikitchen/compare/v1.82.0...v1.82.1
