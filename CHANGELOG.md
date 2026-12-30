@@ -14,6 +14,13 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+## [1.84.2] - 2026-12-30
+
+### Security
+
+- The `ckeslint` toolchain now uses minimatch 11.0.25 to prevent excessive CPU
+  use when compiling certain glob patterns ([GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)).
+
 ## [1.84.1] - 2026-12-30
 
 ### Fixed
@@ -3507,7 +3514,8 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - First boot no longer wipes a persistent dev database, and the install is
   retryable.
 
-[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.84.1...HEAD
+[Unreleased]: https://github.com/civico-de/civikitchen/compare/v1.84.2...HEAD
+[1.84.2]: https://github.com/civico-de/civikitchen/compare/v1.84.1...v1.84.2
 [1.84.1]: https://github.com/civico-de/civikitchen/compare/v1.84.0...v1.84.1
 [1.84.0]: https://github.com/civico-de/civikitchen/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/civico-de/civikitchen/compare/v1.82.1...v1.83.0
