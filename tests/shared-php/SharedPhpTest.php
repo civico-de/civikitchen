@@ -9,6 +9,7 @@ use CiviKitchen\Toolbelt\Cli\CompatibilityCommand;
 use CiviKitchen\Toolbelt\Cli\CoverageCommand;
 use CiviKitchen\Toolbelt\Cli\FormatCommand;
 use CiviKitchen\Toolbelt\Cli\InternalRuntimeCommand;
+use CiviKitchen\Toolbelt\Cli\LifecycleCommand;
 use CiviKitchen\Toolbelt\Cli\LintCommand;
 use CiviKitchen\Toolbelt\Cli\MigrateCommand;
 use CiviKitchen\Toolbelt\Cli\ReleaseCommand;
@@ -1197,6 +1198,54 @@ final class SharedPhpTest extends TestCase
             foreach ($entries as $entry) {
                 self::assertDoesNotMatchRegularExpression('#addon|/base/|/tests/#', $entry);
             }
+        }
+    }
+
+    public function testLifecycleReadsNewLogsAndSkipsExistingErrors(): void
+    {
+        $repository = $this->temporary . '/extension';
+        $this->write($repository, 'info.xml', '<extension key="org.example.widget"><file>widget</file></extension>');
+        $this->write($repository, 'logs/old.log', "PHP Warning: historical\n");
+        $runner = new class extends Runner {
+            public string $message = 'healthy';
+
+            public function capture(array $command, ?array $environment = null, ?string $workingDirectory = null): array
+            {
+                if ($command[1] === 'ext:disable') {
+                    if (is_file('logs/old.log')) {
+                        rename('logs/old.log', 'logs/old.log.1');
+                    }
+                    if (is_file('logs/new.log')) {
+                        rename('logs/new.log', 'logs/new.log.1');
+                    }
+                    file_put_contents('logs/new.log', $this->message);
+                }
+                $output = $command[1] === 'ev' ? (str_contains($command[2], 'configAndLogDir') ? 'logs' : 'installed') : '';
+                return ['status' => 0, 'output' => $output];
+            }
+        };
+        $run = static fn (): int => (new LifecycleCommand(dirname(__DIR__, 2), $runner))->run([]);
+        self::assertSame(0, $this->inRepository($repository, $run));
+        $runner->message = 'PHP Warning: new';
+        self::assertSame(1, $this->inRepository($repository, $run));
+        $runner->message = 'SQLSTATE[42000]';
+        self::assertSame(1, $this->inRepository($repository, $run));
+    }
+
+    public function testVerifyRejectsExcludedPathsAndPatterns(): void
+    {
+        $repository = $this->temporary . '/extension';
+        $this->write($repository, 'info.xml', '<extension key="widget"><file>widget</file><version>1.0.0</version></extension>');
+        $this->write($repository, 'civikitchen.yaml', "version: 1\npolicy:\n  dist:\n    exclude:\n      - docs/internal\n      - docs/priv*/\n      - '*.bak'\n");
+        $archive = $this->temporary . '/archive.zip';
+        foreach (['lib/docs/internal/file' => 0, 'docs/internal/file' => 1, 'docs/private/file' => 1, 'lib/file.bak' => 1, 'lib/.env.local' => 1] as $path => $expected) {
+            $zip = new ZipArchive();
+            self::assertTrue($zip->open($archive, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+            $zip->addFile($repository . '/info.xml', 'widget/info.xml');
+            $zip->addFromString('widget/' . $path, 'fixture');
+            $zip->close();
+            $verify = static fn (): int => (new ReleaseCommand(dirname(__DIR__, 2)))->run(['verify', $archive]);
+            self::assertSame($expected, $this->inRepository($repository, $verify), $path);
         }
     }
 

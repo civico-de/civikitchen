@@ -365,16 +365,13 @@ final class ReleaseCommand implements Command
                 $failed = true;
             }
         }
+        require_once $this->checkoutRoot . '/toolbelt/ckconform/src/DistPaths.php';
+        $excluded = ['dirs' => $this->excludedDirectories, 'files' => [...$this->excludedFiles, '.env', '.env.*']];
         $offenders = [];
         foreach ($entries as $entry) {
-            $segments = explode('/', trim($entry, '/'));
-            array_shift($segments);
-            foreach ($segments as $segment) {
-                if (in_array($segment, $this->excludedDirectories, true) || in_array($segment, $this->excludedFiles, true)
-                    || $segment === '.env' || str_starts_with($segment, '.env.')) {
-                    $offenders[] = $entry;
-                    break;
-                }
+            $relative = explode('/', rtrim($entry, '/'), 2)[1] ?? '';
+            if ($relative !== '' && !\CiviKitchen\Ckconform\DistPaths::ships($relative, $excluded)) {
+                $offenders[] = $entry;
             }
         }
         // git archive writes pointer files where Git LFS objects were not fetched.

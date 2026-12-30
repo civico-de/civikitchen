@@ -272,8 +272,13 @@ final class DistPaths
                         return false;
                     }
                 }
-            } elseif ($path === $entry || str_starts_with($path, $entry . '/') || (strpbrk($entry, '*?[') !== false && fnmatch($entry, $path, FNM_PATHNAME))) {
+            } elseif ($path === $entry || str_starts_with($path, $entry . '/')) {
                 return false;
+            } elseif (strpbrk($entry, '*?[') !== false) {
+                $prefix = implode('/', array_slice($segments, 0, substr_count($entry, '/') + 1));
+                if (fnmatch($entry, $prefix, FNM_PATHNAME)) {
+                    return false;
+                }
             }
         }
 

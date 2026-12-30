@@ -60,13 +60,9 @@ final class LifecycleCommand implements Command
         $logDirectory = trim(str_replace("\r", '', $this->runner->capture([
             'cv', 'ev', 'echo CRM_Core_Config::singleton()->configAndLogDir;',
         ])['output']));
-        $offsets = [];
-        if (is_dir($logDirectory)) {
-            foreach (glob($logDirectory . '/*') ?: [] as $file) {
-                if (is_file($file)) {
-                    $offsets[$file] = filesize($file) ?: 0;
-                }
-            }
+        $logs = self::openLogs($logDirectory);
+        foreach ($logs as $handle) {
+            fseek($handle, 0, SEEK_END);
         }
 
         foreach ([['disable', 'ext:disable'], ['enable', 'ext:enable'], ['uninstall', 'ext:uninstall']] as [$label, $command]) {
@@ -102,14 +98,15 @@ final class LifecycleCommand implements Command
         }
 
         $logText = $transcript;
-        foreach ($offsets as $file => $offset) {
-            $handle = fopen($file, 'rb');
-            if (is_resource($handle)) {
-                fseek($handle, $offset);
-                $delta = stream_get_contents($handle);
-                fclose($handle);
-                $logText .= $delta === false ? '' : $delta;
+        // Keep the original handles through rotation, even when a filename is reused.
+        foreach ($logs + self::openLogs($logDirectory) as $handle) {
+            $stat = fstat($handle);
+            if ($stat !== false && ftell($handle) > $stat['size']) {
+                rewind($handle);
             }
+            $delta = stream_get_contents($handle);
+            fclose($handle);
+            $logText .= $delta === false ? '' : "\n" . $delta;
         }
         $signature = '/SQLSTATE\[|DB Error|Table .[^ ]*. doesn.t exist|Unknown table|Unknown column|Duplicate column|Syntax error or access violation|PHP Fatal error|PHP Parse error|PHP Warning|PHP Recoverable/';
         $hits = [];
@@ -157,6 +154,26 @@ final class LifecycleCommand implements Command
         }
         echo "\nResult: passed (disable -> enable -> uninstall -> enable, extension `installed`).\n";
         return 0;
+    }
+
+    /** @return array<string, resource> */
+    private static function openLogs(string $directory): array
+    {
+        clearstatcache();
+        $logs = [];
+        if (!is_dir($directory)) {
+            return $logs;
+        }
+        foreach (glob($directory . '/*') ?: [] as $file) {
+            if (!is_file($file)) {
+                continue;
+            }
+            $handle = fopen($file, 'rb');
+            if ($handle !== false && ($stat = fstat($handle)) !== false) {
+                $logs[$stat['dev'] . ':' . $stat['ino']] = $handle;
+            }
+        }
+        return $logs;
     }
 
     /** @param non-empty-list<string> $command */
