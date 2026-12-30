@@ -2,6 +2,7 @@ Every headless test builds the service container twice: Civi::reset() boots
 one, and CRM_Core_Config::singleton(TRUE, TRUE) replaces it one line later.
 
 Upstream: https://github.com/civicrm/civicrm-core/pull/37431
+Fixed-In: 6.21.alpha1
 
 diff --git a/Civi/Test/CiviTestListener.php b/Civi/Test/CiviTestListener.php
 index 6d16281cff..7aacb47282 100644

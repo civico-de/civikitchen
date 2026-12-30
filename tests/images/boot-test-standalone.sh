@@ -242,7 +242,7 @@ cv api4 WordReplacement.create +v find_word="CiviKitchen probe" +v replace_word=
 replaced=$(cv ev 'echo ts("CiviKitchen probe");' | tr -d '"' || true)
 check "word replacement applies on an en_US site (got '${replaced}')" "[ '${replaced}' = 'probe replaced' ]"
 check "core patch log lists the patch" \
-    "docker exec '${APP}' grep -Eq '^(applied|contained) i18n-boot-replacements.patch$' /usr/local/share/civikitchen/core-patches.log"
+    "docker exec '${APP}' grep -Eq '^(applied|contained|fixed-upstream) i18n-boot-replacements.patch( |$)' /usr/local/share/civikitchen/core-patches.log"
 
 # 10) cklifecycle's settings-metadata check and managed cleanup policies; copied
 # in late so the malformed fixture is not enabled during the steps above.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # apply-core-patches.sh over a fixture core tree: a patch applies once, a
 # contained one is skipped, a mismatch or a patch without upstream link fails,
-# and a Since: header skips the patch on an older core.
+# a Since: header skips the patch on an older core, and a Fixed-In: header on that
+# core and later ones.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -54,7 +55,11 @@ since_core() { # $1 = core version_no; resets $work/sc to the unpatched fixture
   /bin/rm -rf "$work/sc" "$work/sp"
   mkdir -p "$work/sc/CRM" "$work/sc/xml" "$work/sp"
   printf 'one\nkeep\n' > "$work/sc/CRM/A.php"
-  printf '<?xml version="1.0"?>\n<version>\n  <version_no>%s</version_no>\n</version>\n' "$1" > "$work/sc/xml/version.xml"
+  version_xml "$work/sc" "$1"
+}
+version_xml() { # $1 = core dir, $2 = core version_no
+  mkdir -p "$1/xml"
+  printf '<?xml version="1.0"?>\n<version>\n  <version_no>%s</version_no>\n</version>\n' "$2" > "$1/xml/version.xml"
 }
 since_patch() { # $1 = Since value
   sed "s/^Upstream: .*/&\nSince: $1/" "$work/patches/10-change.patch" > "$work/sp/10-change.patch"
@@ -110,7 +115,34 @@ out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "a Since patch passed wi
 grep -q 'no valid <version_no>' <<<"$out" || fail "missing <version_no> not named: $out"
 /bin/rm "$work/sc/xml/version.xml"
 
-# Without the header, the core version is neither read nor needed.
+# Fixed-In: the patch applies before that version and is skipped from it on, even when
+# upstream has since edited the patched lines.
+fixed_patch() { # $1 = Fixed-In value
+  sed "s/^Upstream: .*/&\nFixed-In: $1/" "$work/patches/10-change.patch" > "$work/sp/10-change.patch"
+}
+for v in 6.21.3 6.22.alpha1; do
+  since_core "$v"; fixed_patch 6.22.beta1
+  out=$(bash "$apply" "$work/sc" "$work/sp") || fail "core $v rejected a Fixed-In: 6.22.beta1 patch"
+  [ "$out" = "applied 10-change.patch" ] || fail "core $v before Fixed-In: expected 'applied', got: $out"
+done
+for v in 6.22.beta1 6.22.0 6.23.alpha1; do
+  since_core "$v"; fixed_patch 6.22.beta1
+  printf 'edited upstream\nkeep\n' > "$work/sc/CRM/A.php"
+  out=$(bash "$apply" "$work/sc" "$work/sp") || fail "core $v failed on a patch fixed in 6.22.beta1"
+  [ "$out" = "fixed-upstream 10-change.patch (core $v >= 6.22.beta1)" ] || fail "expected 'fixed-upstream', got: $out"
+  [ "$(head -1 "$work/sc/CRM/A.php")" = "edited upstream" ] || fail "core $v: a patch fixed upstream changed the file"
+done
+since_core 6.21.3; fixed_patch 6.22.beta1
+printf 'edited\nkeep\n' > "$work/sc/CRM/A.php"
+out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "a stale patch passed on a core before its Fixed-In"
+grep -q '10-change.patch neither applies' <<<"$out" || fail "stale Fixed-In patch not named: $out"
+fixed_patch 6.22
+out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "an invalid Fixed-In: passed"
+grep -q 'invalid Fixed-In: 6.22' <<<"$out" || fail "invalid Fixed-In not named: $out"
+since_core 6.18.2
+/bin/rm "$work/sc/xml/version.xml"
+
+# Without the headers, the core version is neither read nor needed.
 cp "$work/patches/10-change.patch" "$work/sp/10-change.patch"
 out=$(bash "$apply" "$work/sc" "$work/sp") || fail "a patch without Since: needed a core version"
 [ "$out" = "applied 10-change.patch" ] || fail "a patch without Since: changed behaviour: $out"
@@ -123,6 +155,7 @@ cp "$shipped_core"/test-container-reuse*.patch "$work/ship/"
 for variant in imported unimported; do
   /bin/rm -rf "$work/ship-core"
   mkdir -p "$work/ship-core/Civi/Core"
+  version_xml "$work/ship-core" 6.20.1
   cp "$root/tests/toolbelt/fixtures/core-6.20.1-Container.php.txt" "$work/ship-core/Civi/Core/Container.php"
   [ "$variant" = imported ] || sed -i.bak '/^use Civi.Core.Event.EventScanner;$/d' "$work/ship-core/Civi/Core/Container.php"
   out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "shipped container patches rejected on core with $variant EventScanner"
@@ -133,5 +166,8 @@ for variant in imported unimported; do
   out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "$variant: shipped container patches not contained on a second run"
   [ "$(grep -c '^contained ' <<<"$out")" = 2 ] || fail "$variant: expected both contained, got: $out"
 done
+version_xml "$work/ship-core" 6.23.alpha1
+out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "shipped container patches failed on a core that ships them"
+[ "$(grep -c '^fixed-upstream ' <<<"$out")" = 2 ] || fail "expected both fixed upstream, got: $out"
 
 echo "core patches: OK"

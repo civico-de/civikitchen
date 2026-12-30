@@ -5,6 +5,7 @@ boot gets a fresh instance, and a test that listens to a compile hook still gets
 its own.
 
 Upstream: https://github.com/civicrm/civicrm-core/pull/37835
+Fixed-In: 6.22.alpha1
 
 diff --git a/Civi/Core/Container.php b/Civi/Core/Container.php
 index 36ef59d0a9..29716ccb09 100644

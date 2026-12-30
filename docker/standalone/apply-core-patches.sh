@@ -1,7 +1,8 @@
 #!/bin/bash
 # Applies the core patches in <patch-dir> to a CiviCRM core tree, in name order.
 # A patch the release already contains is skipped; any other mismatch fails the build.
-# A `Since: X.Y.Z` header skips a patch on a core older than that version.
+# A `Since: X.Y.Z` header skips a patch on a core older than that version,
+# a `Fixed-In: X.Y.Z` header on that version and later ones.
 #
 # Usage: apply-core-patches.sh <core-dir> <patch-dir>
 set -euo pipefail
@@ -48,19 +49,25 @@ for file in "${patches}"/*.patch; do
     grep -q '^Upstream: https://' "${file}" \
         || { echo "apply-core-patches: ${name} names no Upstream: link" >&2; exit 1; }
     since="$(sed -n 's/^Since: *//p' "${file}" | head -n 1)"
-    if [ -n "${since}" ]; then
-        version_key "${since}" >/dev/null \
-            || { echo "apply-core-patches: ${name} has an invalid Since: ${since}" >&2; exit 1; }
-        if [ -z "${core_version}" ]; then
-            core_version="$(ck_xml_field "${core}/xml/version.xml" version_no)" \
-                || { echo "apply-core-patches: cannot read ${core}/xml/version.xml" >&2; exit 1; }
-            version_key "${core_version}" >/dev/null \
-                || { echo "apply-core-patches: no valid <version_no> in ${core}/xml/version.xml" >&2; exit 1; }
-        fi
-        if version_lt "${core_version}" "${since}"; then
-            echo "not-applicable ${name} (core ${core_version} < ${since})"
-            continue
-        fi
+    fixed_in="$(sed -n 's/^Fixed-In: *//p' "${file}" | head -n 1)"
+    for header in "Since: ${since}" "Fixed-In: ${fixed_in}"; do
+        [ -n "${header#*: }" ] || continue
+        version_key "${header#*: }" >/dev/null \
+            || { echo "apply-core-patches: ${name} has an invalid ${header}" >&2; exit 1; }
+    done
+    if [ -n "${since}${fixed_in}" ] && [ -z "${core_version}" ]; then
+        core_version="$(ck_xml_field "${core}/xml/version.xml" version_no)" \
+            || { echo "apply-core-patches: cannot read ${core}/xml/version.xml" >&2; exit 1; }
+        version_key "${core_version}" >/dev/null \
+            || { echo "apply-core-patches: no valid <version_no> in ${core}/xml/version.xml" >&2; exit 1; }
+    fi
+    if [ -n "${since}" ] && version_lt "${core_version}" "${since}"; then
+        echo "not-applicable ${name} (core ${core_version} < ${since})"
+        continue
+    fi
+    if [ -n "${fixed_in}" ] && ! version_lt "${core_version}" "${fixed_in}"; then
+        echo "fixed-upstream ${name} (core ${core_version} >= ${fixed_in})"
+        continue
     fi
     if patch -d "${core}" -p1 --forward --dry-run -s < "${file}" >/dev/null 2>&1; then
         patch -d "${core}" -p1 --forward -s < "${file}"

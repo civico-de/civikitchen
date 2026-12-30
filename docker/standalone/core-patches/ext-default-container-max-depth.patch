@@ -6,6 +6,7 @@ CRM_Extension_System::getDefaultContainer() builds that container without
 ext_max_depth, which the other extension containers get.
 
 Upstream: https://github.com/civicrm/civicrm-core/pull/37430
+Fixed-In: 6.21.alpha1
 
 diff --git a/CRM/Extension/System.php b/CRM/Extension/System.php
 index d3108ebbaa..b760472347 100644

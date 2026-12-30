@@ -6,6 +6,7 @@ replacement list it returns at that point for the rest of the request.
 
 Upstream: https://lab.civicrm.org/dev/core/-/work_items/5862
 Fix: https://github.com/civicrm/civicrm-core/pull/37148
+Fixed-In: 6.20.alpha1
 
 diff --git a/CRM/Core/I18n.php b/CRM/Core/I18n.php
 index d7c5c7ee48..bbe28b3e93 100644

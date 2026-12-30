@@ -25,6 +25,9 @@ except that a break the consumers are adjusted for ships as a minor, marked
 - The `drupal11` images build again: their site stays on Drush 13, because
   Drush 15 removed the `drush` command.
 - `joomla-master` builds again after CiviCRM core removed its `package.json`.
+- `standalone-master` builds again after CiviCRM core edited lines of a patch it had
+  merged: a core patch can name the version that ships its fix on a `Fixed-In:` line
+  and is skipped from there on.
 
 ## [1.84.0] - 2026-12-20
 

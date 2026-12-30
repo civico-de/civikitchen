@@ -24,6 +24,10 @@ A patch for a bug that a later release introduced names that release on a
 `Since: X.Y.Z` line. On an older core, read from `xml/version.xml`, the patch
 is skipped as not applicable.
 
+A patch whose fix core has merged names the first version with it on a
+`Fixed-In: X.Y.Z` line and is skipped from that version on. Detecting a
+contained patch by its text fails once core edits the same lines again.
+
 `/usr/local/share/civikitchen/core-patches.log` lists what the image applied.
 
 ## Rationale
