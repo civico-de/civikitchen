@@ -14,6 +14,12 @@ except that a break the consumers are adjusted for ships as a minor, marked
 
 ## [Unreleased]
 
+### Changed
+
+- Standalone builds warn and skip individual core patches that no longer
+  match. The image records each skip as `skipped-mismatch` in
+  `/usr/local/share/civikitchen/core-patches.log`.
+
 ## [1.84.2] - 2026-12-30
 
 ### Security

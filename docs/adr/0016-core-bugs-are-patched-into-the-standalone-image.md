@@ -17,8 +17,10 @@ The standalone image applies one patch file per bug from
 Every patch names its upstream issue or PR on an `Upstream:` line. A patch
 without one fails the build.
 
-A patch that the release already contains is skipped. A patch that neither
-applies nor is contained fails the build.
+A patch that the release already contains is skipped. If neither a forward nor
+a reverse dry run matches, the build warns, logs `skipped-mismatch` and
+continues with the next patch. A malformed diff or an error applying a
+patch after a successful dry run still fails the build.
 
 A patch for a bug that a later release introduced names that release on a
 `Since: X.Y.Z` line. On an older core, read from `xml/version.xml`, the patch
@@ -39,8 +41,8 @@ The `Upstream:` link ties every patch to an upstream report, so each patch has
 a known way out of the directory.
 
 Skipping contained patches lets a patch retire itself when the release ships
-the fix. Failing on a mismatch stops a patch from silently not applying after
-core moves.
+the fix. A warning makes upstream changes visible while keeping development
+images available. Image tests still check the resulting behaviour.
 
 ## Consequences
 

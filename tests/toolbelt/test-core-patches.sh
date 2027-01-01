@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # apply-core-patches.sh over a fixture core tree: a patch applies once, a
-# contained one is skipped, a mismatch or a patch without upstream link fails,
+# contained one is skipped, a mismatch warns, a missing upstream link fails,
 # a Since: header skips the patch on an older core, and a Fixed-In: header on that
 # core and later ones.
 set -euo pipefail
@@ -30,17 +30,25 @@ Upstream: https://example.org/issue/1
  keep
 EOF
 
-out=$(bash "$apply" "$work/core" "$work/patches") || fail "a fitting patch was rejected"
+out=$(bash "$apply" "$work/core" "$work/patches" 2>&1) || fail "a fitting patch was rejected"
 [ "$out" = "applied 10-change.patch" ] || fail "expected 'applied', got: $out"
 [ "$(head -1 "$work/core/CRM/A.php")" = "two" ] || fail "the patch was not applied"
 
-out=$(bash "$apply" "$work/core" "$work/patches") || fail "a contained patch was rejected"
+out=$(bash "$apply" "$work/core" "$work/patches" 2>&1) || fail "a contained patch was rejected"
 [ "$out" = "contained 10-change.patch" ] || fail "expected 'contained', got: $out"
 [ "$(head -1 "$work/core/CRM/A.php")" = "two" ] || fail "a contained patch changed the file"
 
 sed 's/^-one$/-three/; s/^+two$/+four/' "$work/patches/10-change.patch" > "$work/bad/20-stale.patch"
-out=$(bash "$apply" "$work/core" "$work/bad" 2>&1) && fail "a stale patch passed"
-grep -q '20-stale.patch neither applies' <<<"$out" || fail "stale patch not named: $out"
+sed 's/^-one$/-two/; s/^+two$/+three/' "$work/patches/10-change.patch" > "$work/bad/30-next.patch"
+out=$(bash "$apply" "$work/core" "$work/bad" 2>"$work/warnings") || fail "a stale patch stopped the build"
+[ "$out" = $'skipped-mismatch 20-stale.patch\napplied 30-next.patch' ] || fail "unexpected patch log: $out"
+[ "$(cat "$work/warnings")" = "apply-core-patches: warning: skipping 20-stale.patch (core mismatch)" ] \
+  || fail "expected one warning for the stale patch"
+[ "$(head -1 "$work/core/CRM/A.php")" = "three" ] || fail "the next patch was not applied"
+
+printf 'Upstream: https://example.org/issue/1\ninvalid diff\n' > "$work/bad/20-stale.patch"
+out=$(bash "$apply" "$work/core" "$work/bad" 2>&1) && fail "a malformed patch passed"
+grep -q '20-stale.patch' <<<"$out" || fail "malformed patch not named: $out"
 
 grep -v '^Upstream:' "$work/patches/10-change.patch" > "$work/bad/20-stale.patch"
 out=$(bash "$apply" "$work/core" "$work/bad" 2>&1) && fail "a patch without upstream link passed"
@@ -99,8 +107,8 @@ done
 
 since_core 6.20.0; since_patch 6.19.1
 sed 's/^-one$/-three/; s/^+two$/+four/' "$work/sp/10-change.patch" > "$work/sp/20-stale.patch"
-out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "a stale Since patch passed"
-grep -q '20-stale.patch neither applies' <<<"$out" || fail "stale Since patch not named: $out"
+out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) || fail "a stale Since patch stopped the build"
+grep -q '^skipped-mismatch 20-stale.patch$' <<<"$out" || fail "stale Since patch not named: $out"
 
 since_core 6.18.2; since_patch 6.19
 out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "an invalid Since: passed"
@@ -134,8 +142,8 @@ for v in 6.22.beta1 6.22.0 6.23.alpha1; do
 done
 since_core 6.21.3; fixed_patch 6.22.beta1
 printf 'edited\nkeep\n' > "$work/sc/CRM/A.php"
-out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "a stale patch passed on a core before its Fixed-In"
-grep -q '10-change.patch neither applies' <<<"$out" || fail "stale Fixed-In patch not named: $out"
+out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) || fail "a stale Fixed-In patch stopped the build"
+grep -q '^skipped-mismatch 10-change.patch$' <<<"$out" || fail "stale Fixed-In patch not named: $out"
 fixed_patch 6.22
 out=$(bash "$apply" "$work/sc" "$work/sp" 2>&1) && fail "an invalid Fixed-In: passed"
 grep -q 'invalid Fixed-In: 6.22' <<<"$out" || fail "invalid Fixed-In not named: $out"
@@ -152,22 +160,28 @@ out=$(bash "$apply" "$work/sc" "$work/sp") || fail "a patch without Since: neede
 shipped_core="$root/docker/standalone/core-patches"
 mkdir -p "$work/ship"
 cp "$shipped_core"/test-container-reuse*.patch "$work/ship/"
-for variant in imported unimported; do
+for variant in imported unimported moved; do
   /bin/rm -rf "$work/ship-core"
   mkdir -p "$work/ship-core/Civi/Core"
   version_xml "$work/ship-core" 6.20.1
   cp "$root/tests/toolbelt/fixtures/core-6.20.1-Container.php.txt" "$work/ship-core/Civi/Core/Container.php"
-  [ "$variant" = imported ] || sed -i.bak '/^use Civi.Core.Event.EventScanner;$/d' "$work/ship-core/Civi/Core/Container.php"
+  container="$work/ship-core/Civi/Core/Container.php"
+  case "$variant" in
+    unimported) sed -i.bak '/^use Civi.Core.Event.EventScanner;$/d' "$container" ;;
+    moved) sed -i.bak 's/^use Civi.Core.Event.EventScanner;$/use Example\\Other;/' "$container" ;;
+  esac
+  grep '^use ' "$container" > "$work/imports"
   out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "shipped container patches rejected on core with $variant EventScanner"
   grep -q '^applied test-container-reuse.patch$' <<<"$out" || fail "$variant: container patch not applied: $out"
-  [ "$(grep -c '^use Civi.Core.Event.EventScanner;$' "$work/ship-core/Civi/Core/Container.php")" = 1 ] \
-    || fail "$variant: EventScanner is not imported exactly once"
+  grep -Fq '\Civi\Core\Event\EventScanner::findListeners($test)' "$container" \
+    || fail "$variant: container patch depends on an EventScanner import"
+  grep '^use ' "$container" | diff -u "$work/imports" - || fail "$variant: imports changed"
   grep -q 'COMPILE_HOOKS' "$work/ship-core/Civi/Core/Container.php" || fail "$variant: patch body missing"
   out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "$variant: shipped container patches not contained on a second run"
-  [ "$(grep -c '^contained ' <<<"$out")" = 2 ] || fail "$variant: expected both contained, got: $out"
+  [ "$(grep -c '^contained ' <<<"$out")" = 1 ] || fail "$variant: expected contained, got: $out"
 done
 version_xml "$work/ship-core" 6.23.alpha1
 out=$(bash "$apply" "$work/ship-core" "$work/ship") || fail "shipped container patches failed on a core that ships them"
-[ "$(grep -c '^fixed-upstream ' <<<"$out")" = 2 ] || fail "expected both fixed upstream, got: $out"
+[ "$(grep -c '^fixed-upstream ' <<<"$out")" = 1 ] || fail "expected fixed upstream, got: $out"
 
 echo "core patches: OK"

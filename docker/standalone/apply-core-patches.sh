@@ -1,6 +1,6 @@
 #!/bin/bash
 # Applies the core patches in <patch-dir> to a CiviCRM core tree, in name order.
-# A patch the release already contains is skipped; any other mismatch fails the build.
+# A patch the release already contains is skipped; a mismatch warns and leaves core untouched.
 # A `Since: X.Y.Z` header skips a patch on a core older than that version,
 # a `Fixed-In: X.Y.Z` header on that version and later ones.
 #
@@ -42,6 +42,16 @@ version_lt() {
     return 1
 }
 
+# Only exit 1 means a hunk did not match. Other errors invalidate the check.
+dry_run() {
+    local status
+    patch -d "${core}" -p1 "$1" --dry-run -s < "${file}" >/dev/null 2>&1 && return 0
+    status=$?
+    [ "$status" -eq 1 ] && return 1
+    echo "apply-core-patches: cannot check ${name} (patch exited $status)" >&2
+    exit "$status"
+}
+
 core_version=""
 for file in "${patches}"/*.patch; do
     [ -e "${file}" ] || continue
@@ -69,13 +79,13 @@ for file in "${patches}"/*.patch; do
         echo "fixed-upstream ${name} (core ${core_version} >= ${fixed_in})"
         continue
     fi
-    if patch -d "${core}" -p1 --forward --dry-run -s < "${file}" >/dev/null 2>&1; then
+    if dry_run --forward; then
         patch -d "${core}" -p1 --forward -s < "${file}"
         echo "applied ${name}"
-    elif patch -d "${core}" -p1 --reverse --dry-run -s < "${file}" >/dev/null 2>&1; then
+    elif dry_run --reverse; then
         echo "contained ${name}"
     else
-        echo "apply-core-patches: ${name} neither applies to nor is contained in ${core}" >&2
-        exit 1
+        echo "apply-core-patches: warning: skipping ${name} (core mismatch)" >&2
+        echo "skipped-mismatch ${name}"
     fi
 done

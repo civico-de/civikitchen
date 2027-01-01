@@ -64,7 +64,9 @@ The image carries fixes for core bugs until a release contains them, one file
 per bug in
 [docker/standalone/core-patches/](https://github.com/civico-de/civikitchen/tree/main/docker/standalone/core-patches/),
 each naming its upstream issue. A patch the release already contains is
-skipped; any other mismatch fails the build. A patch for a bug that a later
+skipped. If a patch no longer matches core, the build warns, records
+`skipped-mismatch` in the patch log and continues with the next patch.
+A patch for a bug that a later
 release introduced carries a `Since: X.Y.Z` line and is skipped on older cores
 (the version comes from core's `xml/version.xml`; `6.20.beta1` counts as older
 than `6.20.0`). Once core has merged the fix, the patch carries a
@@ -488,8 +490,8 @@ image yourself with `--build-arg CIVICRM_VERSION=<tag/branch>`:
 
 - Standalone (docker/standalone/) installs a release tarball, so the version
   must be exact (6.15.1, not 6.15) and Standalone exists from about 5.69. The
-  [core patches](#core-patches) must apply or already be contained, or the
-  build fails. With `--build-arg CIVICRM_SOURCE=git` the version is a core
+  [core patches](#core-patches) are checked against that version.
+  With `--build-arg CIVICRM_SOURCE=git` the version is a core
   branch or tag instead; see
   [Standalone on an unreleased branch](core-development.md#standalone-on-an-unreleased-branch).
 - Buildkit (docker/buildkit/) fetches any civicrm tag or branch. The Drupal 10
